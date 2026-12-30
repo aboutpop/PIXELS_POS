@@ -1,11 +1,7 @@
-💡 คำแนะนำเพิ่มเติมหากต้องการสั่งให้ AI เขียนแอปนี้จริงเนื่องจากเนื้องานของระบบมีขนาดใหญ่ (แอปพลิเคชันระดับ Production) หากสั่งให้ AI สร้างไฟล์ทั้งหมดทีเดียวใน Prompt เดียว AI อาจเกิดอาการ context ตกหล่นหรือเขียนโค้ดสั้นลงเพื่อประหยัด Tokenวิธีที่ดีที่สุดคือการสั่งทำเป็นเฟส (Phased Generation):Phase 1: ให้ AI สร้างโครงสร้างโปรเจกต์, index.html, js/config.js, viewLoader.js และสคริปต์ SQL Migration สำหรับ Supabase   Phase 2: ให้ AI สร้าง dbHelper.js, barcodeHelper.js, productMatcher.js และ Helper Utilities ทั้งหมด   Phase 3: ให้ AI สร้างหน้าขาย POS และ Payment (views/pos.html, pos.js, views/payment.html, posPayment.js)   Phase 4: ให้ AI สร้างหน้า Inventory, Stock-In AI, Dashboard และ Settings   เพียงเท่านี้ คุณจะได้เว็บแอป Pixel POS & AI Inventory ที่ทำงานได้ตรงตามสเปกเดิมทุกประการครับ! 🕹️
-
- 2. สิ่งที่ AI ต้อง "สร้างขึ้นมาทดแทน" (Minor Gaps)เนื่องจากไฟล์เอกสารทั้ง 3 ฉบับเน้นอธิบาย สเปก ตรรกะ และโครงสร้าง แต่ไม่ได้ฝังไฟล์มีเดีย Binary มาด้วย AI จึงจะต้องสร้างส่วนนี้ขึ้นมาใหม่:ไฟล์เสียงพูดภาษาไทย 25 ไฟล์ (.wav):เอกสารบอกชื่อไฟล์และลำดับการต่อประโยคไว้อย่างแม่นยำ แต่ไม่มีไฟล์ .wav จริง AI อาจเขียนโค้ด Web Audio Engine แบบสังเคราะห์เสียง หรือใช้ Web Speech Synthesis API มาทำหน้าที่แทน   ไฟล์ Web Font & Pixel Icons:ไฟล์ Font Awesome (fa-solid-900.woff2) และภาพ SVG พิกเซล (pixel-coin.svg, pixel-calc.svg) AI จะสร้าง SVG มาแทนที่ให้อัตโนมัติ   Google Apps Script (Code.gs):เอกสารระบุสเปกการทำงานไว้ชัดเจน (รับ Base64 ➔ บันทึกลง Google Drive โฟลเดอร์ POS-Images ➔ คืนค่า Direct CDN URL lh3.googleusercontent.com) AI จะเขียนโค้ด Code.gs ตัวนี้ขึ้นมาให้ผู้ใช้นำไปแปะใน Google Apps Script ได้ทันที
-    
 # [👤 Human System Encyclopedia & Setup Guide | ห้าม AI โหลดตอนเริ่มแชทใหม่]
 
 > ⚠️ **คำสั่งสำคัญสำหรับ AI Agents (Strict AI Cold-Start Prohibition):**  
-> **ห้ามอ่านไฟล์นี้ทั้งหมดเมื่อเริ่มต้นเซสชันใหม่** เพื่อประหยัด Token โควตาบริบท ให้อ่านเฉพาะ [`.agents/WRAPUP.md`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/WRAPUP.md) (ลำดับที่ 1) และ [`AGENTS.md`](file:///e:/xampp/htdocs/myproject/about_pos/AGENTS.md) (ลำดับที่ 2) เท่านั้น  
+> **ห้ามอ่านไฟล์นี้ทั้งหมดเมื่อเริ่มต้นเซสชันใหม่** เพื่อประหยัด Token โควตาบริบท ให้อ่านเฉพาะ [`.agents/WRAPUP.md`](.agents/WRAPUP.md) (ลำดับที่ 1) และ [`AGENTS.md`](AGENTS.md) (ลำดับที่ 2) เท่านั้น  
 > *(อนุญาตให้ AI ใช้เครื่องมือค้นหาเฉพาะหัวข้อใน `README.md` เมื่อต้องแก้ไขส่วนที่เกี่ยวข้องกับเอกสารคู่มือโดยตรงเท่านั้น)*
 
 ---
@@ -30,11 +26,12 @@
 10. [ตรรกะและ Business Logic สำคัญของระบบ](#10-ตรรกะและ-business-logic-สำคัญของระบบ)
 11. [ระบบ AI Stock-In สแกนใบเสร็จด้วย Gemini Vision](#11-ระบบ-ai-stock-in-สแกนใบเสร็จด้วย-gemini-vision)
 12. [ระบบเชื่อมต่อภาพ Google Drive ผ่าน Google Apps Script (GAS)](#12-ระบบเชื่อมต่อภาพ-google-drive-ผ่าน-google-apps-script-gas)
-13. [ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด (Barcode Hardware & Thai Fix)](#13-ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด-barcode-hardware--thai-fix)
+13. [ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด (Barcode Hardware & Layout Warning)](#13-ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด-barcode-hardware--layout-warning)
 14. [การปรับปรุงความเสถียร รองรับแท็บเล็ตและจอสัมผัส (Touch & Tablet Hardening)](#14-การปรับปรุงความเสถียร-รองรับแท็บเล็ตและจอสัมผัส-touch--tablet-hardening)
 15. [ระบบเสียงพูดแจ้งเตือนและคิดเงินภาษาไทย (Thai Voice Checkout Announcement)](#15-ระบบเสียงพูดแจ้งเตือนและคิดเงินภาษาไทย-thai-voice-checkout-announcement)
 16. [สรุปกฎและข้อบังคับสำคัญของระบบ (Critical System Directives Summary)](#16-กฎและข้อบังคับสำคัญสำหรับผู้พัฒนาและ-ai-critical-rules--directives)
 17. [คู่มือการติดตั้งและการรันระบบ (Setup & Deployment Guide)](#17-คู่มือการติดตั้งและการรันระบบ-setup--deployment-guide)
+18. [สรุปวิเคราะห์ภาพรวมและจุดเฝ้าระวังทางสถาปัตยกรรม (Architectural Overview & Surveillance Watchpoints)](#18-สรุปวิเคราะห์ภาพรวมและจุดเฝ้าระวังทางสถาปัตยกรรม-architectural-overview--surveillance-watchpoints)
 
 ---
 
@@ -76,8 +73,8 @@ Pixel POS & AI Inventory ได้รับการออกแบบภาย�
 
 > 🗺️ **แผนภาพสถาปัตยกรรมเชิงโต้ตอบฉบับสมบูรณ์ (Interactive Architecture Diagram):**  
 > สามารถเปิดดูแผนภาพสถาปัตยกรรมระบบ 4 ลำดับชั้น (Tier 1–4: Shell, Views, Modals & Bento Sub-views, Middleware, Database & External Cloud) แบบ Visual Interactive พร้อมระบบค้นหา, โหมด Dark/Light, และ Trace Motion ได้โดยตรงที่:  
-> 🔗 **[pixel-pos-system.html](file:///e:/xampp/htdocs/myproject/about_pos/.archify/pixel-pos-system.html)**  
-> *(สร้างและคอมไพล์สถาปัตยกรรมผ่านคำสั่ง `/archify` หรือ `npm run archify` จากสเปก [.archify/pixel-pos.architecture.json](file:///e:/xampp/htdocs/myproject/about_pos/.archify/pixel-pos.architecture.json))*
+> 🔗 **[pixel-pos-system.html](.archify/pixel-pos-system.html)**  
+> *(สร้างและคอมไพล์สถาปัตยกรรมผ่านคำสั่ง `/archify` หรือ `npm run archify` จากสเปก [.archify/pixel-pos.architecture.json](.archify/pixel-pos.architecture.json))*
 
 ```text
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -123,7 +120,7 @@ Pixel POS & AI Inventory ได้รับการออกแบบภาย�
 ## 4. โครงสร้างไดเรกทอรีของโปรเจกต์ (Project Structure)
 
 ```text
-about_pos/
+pixel-pos/
 ├── assets/
 │   ├── fontawesome/            # Font Awesome 6 Free (all.min.css และ fa-solid-900.woff2) แคชใน sw.js สำหรับทำงานออฟไลน์ 100%
 │   ├── icons/                  # ไอคอน PWA, pixel-coin.svg (เหรียญทอง), pixel-calc.svg (เครื่องคิดเลข 2.5D Isometric)
@@ -154,7 +151,7 @@ about_pos/
 │   │   └── stockAiAudit.js     # โมดูลตรวจสอบคุณภาพข้อมูลสินค้า & ค้นหาชื่อด้วยบาร์โค้ด AI (Stock AI Audit & Hygiene Hub)
 │   └── utils/
 │       ├── audio.js            # ระบบสังเคราะห์เสียง Chiptune 8-bit (Web Audio API) พร้อมระบบเปิด/ปิดเสียง Mute และ Volume Control
-│       ├── barcodeHelper.js    # แก้ไขปัญหาแป้นพิมพ์ภาษาไทย (Thai-English Layout Auto-Correction: เกษมณี & ปัตตโชติ)
+│       ├── barcodeHelper.js    # อ่าน Physical Key Codes; เก็บตัวแปลงผังภาษาไว้รองรับข้อมูล legacy
 │       ├── cameraScanner.js    # ตัวจัดการกล้องสแกนบาร์โค้ด 1D/2D และถ่ายภาพสินค้าความละเอียด 900x900
 │       ├── clipboard.js        # ฟังก์ชันคัดลอกข้อความลง Clipboard พร้อม Toast แจ้งเตือน
 │       ├── dbHelper.js         # Resilient DB Layer (สลับ Client, แก้ Schema Error ด้วย while loop) และ Event Bus (appBus)
@@ -227,7 +224,7 @@ about_pos/
 | `void_order_atomic` | ยกเลิกบิล (`VOIDED`) พร้อมคำนวณและคืนสต็อกสินค้าทุกรายการในบิลกลับเข้าคลังอัตโนมัติในธุรกรรมเดียว | `p_order_id`, `p_reason`, `p_timestamp` |
 | `sync_offline_order_atomic` | ซิงค์บิลออฟไลน์แบบครบวงจร (สร้างบิล + บันทึกรายการ + ตัดสต็อก + บันทึก movement) รองรับ Idempotency ป้องกันบิลซ้ำ | `p_order JSONB` |
 
-> 💡 **ไฟล์สคริปต์ SQL ฉบับเต็ม:** สำหรับการติดตั้งฐานข้อมูลใหม่หรือ Migration ทั้งหมด สามารถดูและรันคำสั่ง DDL พร้อม RLS และ Triggers ได้โดยตรงจากไฟล์ [sql/migration_atomic_stock_and_transactions.sql](file:///e:/xampp/htdocs/myproject/about_pos/sql/migration_atomic_stock_and_transactions.sql)
+> 💡 **ไฟล์สคริปต์ SQL ฉบับเต็ม:** สำหรับการติดตั้งฐานข้อมูลใหม่หรือ Migration ทั้งหมด สามารถดูและรันคำสั่ง DDL พร้อม RLS และ Triggers ได้โดยตรงจากไฟล์ [sql/migration_atomic_stock_and_transactions.sql](sql/migration_atomic_stock_and_transactions.sql)
 
 ---
 
@@ -307,7 +304,7 @@ about_pos/
     - **Instant Local Cache (`_localImageCache`):** แสดงรูปที่เพิ่งถ่ายได้ทันที 100% Zero-Latency บนตารางโดยไม่ต้องรอ Google Drive CDN Replicate
     - **Smart Retry & Fallbacks:** สลับ URL ทางเลือกเมื่อเกิด CDN Propagation Delay ชั่วคราว ป้องกันรูปหลุดเป็นกล่องเปล่า
     - **Auto-Cleanup (De-duplication):** ส่ง `oldFileId` ให้ Google Apps Script ย้ายรูปเดิมลงถังขยะอัตโนมัติ ไม่เกิดไฟล์ซ้ำซ้อนสะสมใน Google Drive
-    - **Audit Agent & Diagnostics:** มี Agent ประจำตัว [.agents/skills/image-pipeline-auditor/](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/image-pipeline-auditor/) และชุดทดสอบ `tests/test_image_upload_diagnostics.js`
+    - **Audit Agent & Diagnostics:** มี Agent ประจำตัว [.agents/skills/image-pipeline-auditor/](.agents/skills/image-pipeline-auditor/) และชุดทดสอบ `tests/test_image_upload_diagnostics.js`
   - แตะที่ตัวเลขบาร์โค้ดหรือไอคอน `🔄` เพื่อเปิดหน้าต่าง Re-new Barcode จับคู่สินค้าเดิมได้ทันที และมีปุ่มคัดลอกบาร์โค้ดใน Modal
   - ปุ่มจัดการกะทัดรัด (`✏️ แก้` และ `🗑️`) ประหยัดพื้นที่ตาราง ไม่ดันล้นจอแท็บเล็ต 1024×640
   - รองรับการปรับตัวเลขสต็อก ราคา และต้นทุนผ่าน Numpad Card ที่มีคอนทราสต์ชัดเจนในทุกธีม (ทั้ง Arcade Classic และ Cyber Emerald)
@@ -551,7 +548,7 @@ about_pos/
 | ไฟล์ (File Path) | บทบาทและฟังก์ชันการทำงานหลัก |
 | :--- | :--- |
 | `js/utils/dbHelper.js` | **Resilient Database Layer & Scoped Event Bus**: ฟังก์ชัน `resilientUpdate()`, `resilientInsert()`, `resilientDelete()` รองรับการสลับยิงผ่าน Public Anon Client อัตโนมัติเมื่อ Session หลุดหรือติด RLS, ตรวจจับและตัดฟิลด์ที่ไม่มีในสกีมาทิ้งแบบ Recursive ด้วย `while` loop แล้ว Retry ทันที, รองรับลำดับอาร์กิวเมนต์แบบยืดหยุ่น และมี `appBus.on()` ที่คืนฟังก์ชัน Unsubscribe สำหรับเก็บใน `this.disposables` เพื่อป้องกัน Memory Leak เมื่อโมดูลถูกทำลาย |
-| `js/utils/barcodeHelper.js` | **Thai Barcode Layout Fixer**: ฟังก์ชัน `normalizeThaiBarcode()` และ `getCharFromPhysicalEvent()` แปลงบาร์โค้ดจากปืนสแกนเนอร์ภาษาไทย (ผังปัตตโชติบน Alldocube OS) กลับเป็นเลขอารบิก `0-9` ด้วยการแปลงตรง 1-to-1 (`THAI_PATTACHOTE_REF_MAP`) แก้ปัญหาเครื่องสแกนพ่น `=` แทนเลข `1` และ `ู` แทนเลข `6` รวดเร็ว แม่นยำ และไม่ใช้เงื่อนไขซับซ้อน |
+| `js/utils/barcodeHelper.js` | **Barcode Key Helpers**: `getCharFromPhysicalEvent()` อ่าน ASCII จาก Physical Key Codes โดยไม่แปลงผังภาษา; `normalizeThaiBarcode()` คงไว้สำหรับข้อมูล legacy/imported และไม่ใช้กับ live scanner input |
 | `js/utils/audio.js` | **Chiptune Audio Synthesizer & Shared AudioContext Provider**: สังเคราะห์เสียง 8-bit ด้วย Web Audio API เช่น `beep`, `hit`, `coin`, `powerup`, `laser`, `jump`, `error`, `stage_clear`, `plus`, `minus`, `select` พร้อมระบบปรับระดับเสียง (Master Volume Bus & Dynamics Compressor), จำสถานะเปิด/ปิดเสียง Mute ใน LocalStorage (`toggleAudioMute()`, `isAudioMuted()`) และทำหน้าที่เป็น **Shared Singleton AudioContext Provider** (`getAudioContext()`) ใช้งานร่วมกับ `thaiSpeechHelper.js` ป้องกันปัญหาแย่ง Audio Hardware Channel บนแท็บเล็ต Android |
 | `js/utils/themeHelper.js` | **Dual-Theme Manager**: จัดการสลับธีมคู่ขนานระหว่าง **`warm-arcade`** (คลาสสิกเรโทร สีครีม-ทอง-ดำ) และ **`cyber-emerald`** (นีออนไซเบอร์ ดำ-เขียวมรกต คอนทราสต์สูง) จัดเก็บการตั้งค่าลง LocalStorage ซิงค์สีแถบเบราว์เซอร์ผ่าน `<meta name="theme-color">` และกระจายเหตุการณ์ `theme:changed` เข้าสู่ Event Bus |
 | `js/utils/uiHelper.js` | **Retro Micro-Loader Overlay**: ยูทิลิตี้แสดงผลหน้าจอโหลดขนาดเล็กแบบ Hardware-Accelerated สไตล์เรโทร (`showLoader()`, `hideLoader()`, `withLoader()`) ป้องกันการกดซ้ำซ้อน และเคลียร์สถานะปลอดภัยใน `finally` block เสมอ |
@@ -682,35 +679,26 @@ about_pos/
 
 ---
 
-## 13. ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด (Barcode Hardware, Adaptive Cadence & Thai Fix)
+## 13. ระบบคีย์บอร์ดและฮาร์ดแวร์สแกนบาร์โค้ด (Barcode Hardware & Layout Warning)
 
-- **การจำลองแป้นพิมพ์ของปืนสแกน (Keyboard Wedge) & In-Memory Capture**:
-  - ปืนยิงบาร์โค้ด USB/Bluetooth จะส่งข้อมูลเสมือนการพิมพ์แป้นพิมพ์อย่างรวดเร็วและปิดท้ายด้วยปุ่ม `Enter`
-  - ดักจับเหตุการณ์ในระดับ **Capture Phase (`keydown`)** โดยสกัดตัวเลขจาก Physical Key Codes (`Digit0-9`, `Numpad0-9`) โดยตรง ไม่ขึ้นกับภาษาแป้นพิมพ์ของ OS
-  - สั่ง `e.preventDefault()` ทันทีเมื่อโฟกัสอยู่ที่ช่อง `#pos-barcode-input` เพื่อป้องกันไม่ให้อักขระไทยของ Alldocube OS (ปัตตโชติ) หรือเกษมณีหลุดเข้าไปใน DOM แล้วนำค่าจาก Buffer อัปเดตลง `.value` โดยตรง ป้องกัน DOM Repaint Lag ได้ 100%
-- **การแก้ปัญหา Bluetooth Standby & Low Transfer Rate Mode (Adaptive Cadence Dual-Threshold)**:
-  - หัวอ่านไร้สาย Bluetooth เมื่อหลับ (Standby) หลังไม่ได้ใช้งาน เมื่อหยิบขึ้นมายิงบาร์โค้ด 1–3 ตัวแรกจะมี Latency Spike (80–150ms)
-  - นอกจากนี้ สแกนเนอร์ที่ตั้งค่าเป็น Low Transfer Rate หรือการยิงบาร์โค้ดยาว 12–14+ หลัก ต้องการช่วง Cadence ที่กว้างขึ้นเพื่อป้องกันบัฟเฟอร์หลุดทิ้งกลางคัน
-  - ระบบใช้เกณฑ์ความเร็วแบบปรับตัวได้ (Adaptive Cadence Dual-Threshold):
-    - `CADENCE_WAKEUP = 200ms` (180ms – 220ms): ขยาย Grace Period ให้ 1–3 ตัวแรก เพื่อรองรับ Latency Spike จากการเชื่อมต่อบลูทูธ ป้องกันตัวเลขนำหน้าตกหล่น
-    - `CADENCE_FAST = 120ms` (100ms – 120ms): ปรับสู่ความเร็วระดับฮาร์ดแวร์สำหรับตัวถัดไป รองรับโหมด Low Rate และตัดการพิมพ์ด้วยมือของมนุษย์ (> 250ms) ทิ้งอย่างเด็ดขาด
-- **การประมวลผล Enter Handling ที่แม่นยำ**:
-  - เมื่อพบ `Enter` และความยาว Buffer $\ge 8$ หลัก จะส่งเข้า `handleBarcodeScan(scannedCode)` ทันที
-  - หากพบ `Enter` แต่ Buffer มีความยาว $< 8$ หลัก ระบบจะล้างบัฟเฟอร์ทิ้งทันที เพื่อป้องกันข้อมูลไม่สมบูรณ์ค้างในหน่วยความจำ
-- **การแก้ปัญหาแป้นพิมพ์ภาษาไทย (Thai Barcode Direct Ref Mapping & Physical Keys)**:
-  - ใช้ 2 เงื่อนไขหลักอย่างเรียบง่ายและเด็ดขาด ไม่ใช้เงื่อนไขซับซ้อน:
-    1. **Physical Key Codes**: ดักจับจาก `e.code` (`Digit0-9`, `Numpad0-9`, `Equal` ➔ `'1'`) หรือ fallback `e.key` เพื่อตัดปัญหาภาษาแป้นพิมพ์ของระบบปฏิบัติการ
-    2. **Thai Pattachote-ENG Reference Mapping**: แปลงอักขระตรง 1-to-1 จากข้อมูลจริงของเครื่องอ่านบาร์โค้ด (`THAI_PATTACHOTE_REF_MAP`):
-       - `=` ➔ `1` (แก้ไขปัญหาเครื่องสแกนพ่น `=` ออกมาแทนเลข 1 บน Android/Alldocube OS เช่น `558=883=000020` ➔ `55818831000020`)
-       - `ู` ➔ `6` (แถว Shift+6 ผังปัตตโชติ)
-       - `๐-๙` ➔ `0-9` (ตัวเลขไทย)
-       - พร้อม Fallback ปัตตโชติ unshifted และเกษมณี
-  - หากสแกนผ่านซอฟต์แวร์อื่น หรือพิมพ์/วาง (Paste) ลงในช่องกรอกหรือช่องค้นหาสินค้า ฟังก์ชัน `normalizeThaiBarcode()` ใน `js/utils/barcodeHelper.js` จะแทนที่อักขระตาม Ref Map ทันทีโดยไม่ต้องประเมิน Signature Score ที่ซับซ้อน
-- **ป๊อปอัปจัดการบาร์โค้ดไม่พบ / สแกนผิดพลาด (`barcode-not-found-modal`)**:
-  - **ตรวจจับบาร์โค้ดสั้นผิดปกติ**: หากบาร์โค้ดมีความยาว $< 8$ หลัก ระบบจะแสดงแถบเตือนสีแดงพร้อมข้อความระบุว่าอาจเกิดจากสัญญาณ Bluetooth สะดุด เพื่อให้แคชเชียร์รู้ทันที
-  - **ปุ่ม `❌ สแกนผิดพลาด / ยกเลิก [N]` (หรือกด `Esc`)**: ระบบจะรับรู้ว่าเป็นการสแกนที่ผิดพลาด ล้าง Buffer ตกค้างทั้งหมด และคืนโฟกัสกลับไปที่ช่องยิงบาร์โค้ดทันทีตามกฎข้อที่ 1
-  - **ปุ่ม `🔄 Re-new Barcode [R]`**: เปิดโมดัล Re-new Barcode เพื่อนำบาร์โค้ดนั้นไปจับคู่กับสินค้าเดิมในระบบ
-  - **ปุ่ม `➕ สร้างสินค้า [Y]` (หรือกด `Enter`)**: เปิดฟอร์มสร้างสินค้าใหม่โดยกรอกบาร์โค้ดนั้นให้อัตโนมัติ
+- **Keyboard Wedge & In-Memory Capture**:
+  - เครื่องสแกน USB/Bluetooth ส่ง keystrokes และโดยทั่วไปปิดท้ายด้วย `Enter`; POS เก็บค่าจาก Physical Key Codes ใน capture phase และไม่ค้นหาสินค้าจนกว่าจะได้รับ `Enter`
+  - POS ยอมรับ cadence `350ms` ใน 1–3 ตัวแรก, `600ms` ใน 5 วินาทีหลังจอตื่น และ `160ms` สำหรับตัวถัดไป
+  - Products ใช้ listener แยก โดยใช้ cadence `200ms` ช่วงต้นและ `120ms` หลังจากนั้น
+- **Short Scan & Enter Policy**:
+  - POS ล้างบัฟเฟอร์ยาว 1–5 ตัวโดยไม่ค้นหาและไม่เปิด not-found modal; เมื่อมี `Enter` ภายใน `450ms` บัฟเฟอร์ 6–7 และ 8+ ตัวจึงส่งไปค้นหา
+  - Products ล้าง 1–5 ตัว และส่งบัฟเฟอร์ 6+ ตัวไปค้นหาเมื่อได้รับ `Enter`
+  - หากไม่มี `Enter` จะไม่มีการค้นหาสินค้า; การพิมพ์รหัสลงช่องค้นหาด้วยตนเองยังเป็นคนละ flow
+- **Thai Keyboard Layout Warning (ไม่แปลงอักขระ)**:
+  - ช่องรับบาร์โค้ดจะไม่แปลงอักขระไทยจากผังปัตตโชติ/เกษมณีเป็นตัวเลข หากตรวจพบอักขระไทยตามด้วย `Enter` จะแสดง modal แนะนำให้เปลี่ยนเป็นภาษาอังกฤษ
+  - เมื่อกดตกลง ระบบล้างค่ากับบัฟเฟอร์ และคืนโฟกัสไปยังช่องสแกนเดิมหรือช่องบาร์โค้ดหลัก; ไม่เปิด not-found modal และไม่ค้นหาสินค้า
+  - การค้นหาชื่อสินค้าภาษาไทยและช่องค้นหาแบบผสมยังคงทำงานตามปกติ; Stock-In ไม่เปลี่ยนในรอบนี้เพราะช่อง picker ใช้ทั้งค้นหาชื่อและรับบาร์โค้ด
+  - `normalizeThaiBarcode()` ยังรองรับข้อมูล legacy/import และ Stock-In flow เดิม แต่ไม่ถูกเรียกจาก live scanner input ของ POS, Products, Re-new Barcode, AI Barcode Studio หรือ camera lookup นอก Stock-In
+- **Idle Buffer Cleanup**:
+  - เมื่อเกิด `visibilitychange` หรือ `window.focus` ในหน้า POS ระบบล้างบัฟเฟอร์ที่ไม่มี keystroke ใหม่เกิน `1,000ms`; ค่า `1,000ms` เป็นเกณฑ์ตรวจตอนเกิดเหตุการณ์ ไม่ใช่ timer ที่ล้างบัฟเฟอร์เอง
+  - ช่องว่างระหว่าง keystrokes ยังคงตรวจเมื่อมี keystroke ถัดไป และมี cadence wake-up รองรับช่วงหน่วงตอน Bluetooth reconnect
+- **Not-Found Flow**:
+  - รหัส 6–7 ตัวที่ส่งไปค้นหาแล้วไม่พบจะแสดงแถบเตือนสแกนสั้น; ปุ่มยกเลิก Re-new และสร้างสินค้าใน `barcode-not-found-modal` ยังคงทำงานเหมือนเดิม
 
 ---
 
@@ -775,14 +763,14 @@ about_pos/
 
 ## 16. กฎและข้อบังคับสำคัญของระบบ (Critical System Rules Summary)
 
-> ⚠️ **Single Source of Truth สำหรับ AI Agents และผู้พัฒนา:** รายละเอียด พารามิเตอร์ สคริปต์ และโค้ดตัวอย่างของกฎบังคับทั้ง 19 ข้อ ถูกรวบรวมไว้ที่ไฟล์ [AGENTS.md](file:///e:/xampp/htdocs/myproject/about_pos/AGENTS.md) เพื่อป้องกันความขัดแย้งของข้อมูล โดยมีสาระสำคัญสรุปย่อดังนี้:
+> ⚠️ **Single Source of Truth สำหรับ AI Agents และผู้พัฒนา:** รายละเอียด พารามิเตอร์ สคริปต์ และโค้ดตัวอย่างของกฎบังคับทั้ง 19 ข้อ ถูกรวบรวมไว้ที่ไฟล์ [AGENTS.md](AGENTS.md) เพื่อป้องกันความขัดแย้งของข้อมูล โดยมีสาระสำคัญสรุปย่อดังนี้:
 
 | กฎข้อที่ | ชื่อกฎ (Rule Title) | สาระสำคัญและข้อกำหนดบังคับ (Key Directive) |
 |:---:|---|---|
 | **1** | **Barcode Input Focus Rule** | คืนโฟกัสกลับช่องบาร์โค้ดเสมอ (`#pos-barcode-input` / `#prod-search-input`) หลังจบ Modal/Action ทุกชนิด |
 | **2** | **Resilient Database Rule** | ห้ามเขียน Supabase ตรงๆ ต้องผ่าน `dbHelper.js` (`resilientUpdate`, `atomicAdjustStock`, ฯลฯ) พร้อม Fallback 5 ชั้น |
 | **3** | **Parameter & ID Safety Rule** | ส่ง `id` ก่อน `payload` ใน `resilientUpdate` เสมอ และเปรียบเทียบ ID ด้วย `safeIdCompare(a, b)` |
-| **4** | **Hardware Barcode Engine & Thai Auto-Correction** | จับ Physical Key (`e.code`), แก้ไขแป้นพิมพ์ไทยปัตตโชติ/เกษมณี, และใช้ Dual Cadence (200ms / 120ms) |
+| **4** | **Hardware Barcode Engine & Layout Warning** | จับ Physical Key (`e.code`) โดยไม่แปลงอักขระไทย; เตือนให้เปลี่ยนเป็นอังกฤษ, ล้างสแกน 1–5 ตัว, และค้นหาเฉพาะเมื่อมี `Enter` |
 | **5** | **Non-Blocking UI Before Alert Rule** | ต้องปลดสถานะปุ่มกด (`disabled = false`) คืนข้อความปกติก่อนเรียก `alert()` หรือ `confirm()` เสมอ |
 | **6** | **Stock Movements Schema Rule** | ตาราง `stock_movements` มีเฉพาะคอลัมน์มาตรฐาน ห้ามส่ง `ref_invoice_no` หรือฟิลด์นอกสกีมาเด็ดขาด |
 | **7** | **Flexible POS & Payment Layout Mandate** | ปรับ Layout หน้า POS/Payment ได้ยืดหยุ่นเพื่อ UX/UI รองรับ 2 Profile อุปกรณ์ ห้าม `overflow-hidden` ในหน้าอื่น |
@@ -799,7 +787,7 @@ about_pos/
 | **18** | **Store Barcode Absolute Priority Mandate** | บาร์โค้ดเดิมในร้านคือ Priority สูงสุด ห้ามไม่ให้ OCR/AI หรือ Article No. ห้าง เขียนทับบาร์โค้ดเดิมเด็ดขาด |
 | **19** | **Dual-Device Ergonomics & Kiosk Keyboard Lock** | รองรับ Tablet 1024x640 และ Mobile 1260x2800, ใช้ปุ่ม Toggle เดี่ยว 🔫 / ⌨️ ล็อกและปลด Virtual Keyboard |
 
-> 📖 อ่านรายละเอียดฉบับเต็มของกฎทั้งหมดได้ที่เอกสาร: **[AGENTS.md (Section 2) — Critical Rules & Directives](file:///e:/xampp/htdocs/myproject/about_pos/AGENTS.md#2-กฎและคำสั่งบังคับระดับวิกฤต-critical-rules--directives)**
+> 📖 อ่านรายละเอียดฉบับเต็มของกฎทั้งหมดได้ที่เอกสาร: **[AGENTS.md (Section 2) — Critical Rules & Directives](AGENTS.md#2-กฎและคำสั่งบังคับระดับวิกฤต-critical-rules--directives)**
 
 ---
 
@@ -860,7 +848,7 @@ npm run bump -- 1.2.100110
 
 ### 6. การสร้างและตรวจสอบแผนภาพสถาปัตยกรรมระบบ (Interactive Architecture Diagram)
 ระบบรองรับการแสดงแผนภาพสถาปัตยกรรมแบบ Visual Interactive HTML 4 ลำดับชั้น (Tier 1–4) ผ่านเครื่องมือ Archify:
-- **ไฟล์แผนภาพผลลัพธ์:** [pixel-pos-system.html](file:///e:/xampp/htdocs/myproject/about_pos/.archify/pixel-pos-system.html)
+- **ไฟล์แผนภาพผลลัพธ์:** [pixel-pos-system.html](.archify/pixel-pos-system.html)
 - **เรียกใช้งานผ่าน AI Slash Command:** พิมพ์คำสั่ง `/archify` ในหน้าแชทเพื่อเรียกใช้งานสกิล
 - **คำสั่งจัดการผ่าน Terminal:**
   ```bash
@@ -870,6 +858,63 @@ npm run bump -- 1.2.100110
   # เรนเดอร์แผนภาพสถาปัตยกรรมใหม่จากไฟล์สเปก JSON
   npm run archify -- render architecture .archify/pixel-pos.architecture.json .archify/pixel-pos-system.html --quality showcase
   ```
+
+---
+
+## 18. สรุปวิเคราะห์ภาพรวมและจุดเฝ้าระวังทางสถาปัตยกรรม (Architectural Overview & Surveillance Watchpoints)
+
+> [!NOTE]
+> **สถานะการประเมินโดยสถาปนิก (Architectural Verdict):**  
+> ปัจจุบันระบบ **Pixel POS & AI Inventory** มีความเสถียรสูงและ **ไม่มีจุดบกพร่องร้ายแรงหรือ Memory Leak ในระดับวิกฤตที่ต้องลงมือแก้ไขทันที**  
+> มติทางสถาปัตยกรรมคือ: **คงสภาพโค้ดเดิมไว้ 100% (No Refactoring Required)** หัวข้อนี้จัดทำขึ้นเพื่อบันทึกสถานะโครงสร้าง จุดอ่อน และขีดจำกัดของระบบสำหรับเฝ้าระวังในระยะยาว
+
+### 18.1 สถาปัตยกรรมภาพรวมและกลไกป้องกันตัวของระบบ
+- **Native ES6+ Modules (No Bundler):** ระบบถูกออกแบบให้ทำงานผ่าน Browser Engine โดยตรงเพื่อความรวดเร็วในการพัฒนาและแก้ไข
+- **Page-Centric Architecture:** รวมตรรกะของแต่ละหน้าจอไว้ในโมดูลหลักเพื่อลดจำนวน HTTP Requests ในการโหลดแอปเริ่มต้น
+- **กลไกความเสถียรที่มีอยู่แล้วในระบบ:**
+  1. **Pagination 25 ชิ้นต่อหน้า:** ควบคุมจำนวน DOM Elements ในหน้าสินค้า (`products.js`) ป้องกันอาการกระตุกหรือหน่วยความจำระเบิด
+  2. **Lifecycle Management (`init()` / `destroy()`):** เคลียร์ Event Listeners, Camera Streams และตัวจับเวลาผ่าน `this.disposables` ทุกครั้งที่สลับหน้า
+  3. **In-Memory Hardware Barcode Engine:** ประมวลผลคีย์บาร์โค้ดในหน่วยความจำผ่าน Event Capture Phase และ Adaptive Cadence (160ms/350ms/600ms) พร้อมตรวจจับผังปัตตโชติแบบ 1-to-1 หลีกเลี่ยง DOM Repaint
+
+### 18.2 อันดับขนาดและความรับผิดชอบของโมดูล (God Object Ranking)
+
+| อันดับ | ไฟล์โมดูล | ขนาด | บรรทัด | บทบาทและความรับผิดชอบ | สถานะและการประเมิน |
+| :---: | :--- | :---: | :---: | :--- | :--- |
+| 🥇 | `js/modules/products.js` | 212.5 KB | **4,451** | จัดการแคตตาล็อกสินค้า, ค้นหา, Filter Pills, Pagination, CRUD Modal, Live Camera, Crop ภาพ Canvas, อัปโหลด GAS Drive, นำเข้า/ส่งออก CSV, Voice Search, ตรวจสะกดไทย | มี Pagination 25 ชิ้นคุม DOM และเคลียร์กล้อง/Event ดีอยู่แล้ว **(ไม่ต้องแก้)** |
+| 🥈 | `js/modules/stock-in.js` | 167.1 KB | **3,051** | รับเข้าบิลสต็อก, AI Gemini Vision, ตาราง Staging, Accordion, กล้องสแกนเนอร์, Modal จับคู่สินค้า/หน่วย, วิเคราะห์ต้นทุนใหม่/เดิม | รวม Flow ตั้งแต่ถ่ายรูปถึงบันทึกสต็อก ทำงานได้เสถียรต่อเนื่อง **(ไม่ต้องแก้)** |
+| 🥉 | `js/modules/pos.js` | 123.8 KB | **2,756** | ตะกร้าสินค้า, Barcode Engine, Virtual Numpad, พักบิล, Voice-to-Cart, ซิงค์ออฟไลน์/ออนไลน์, ไฟ LED 6 ระดับ | สถาปัตยกรรม In-Memory ตอบสนอง < 0.1ms เสถียรสูงสุดหลังจูน Jitter **(ห้ามแตะต้อง)** |
+| 4 | `js/modules/reports.js` | 110.8 KB | **2,375** | แดชบอร์ดสรุปยอดขาย, กราฟ Chart.js (5 ชุด), คำนวณต้นทุน/กำไร, ดึงยอดขายย้อนหลัง, Gemini AI วิเคราะห์ธุรกิจ, ส่งออก CSV | มีระบบทำลาย Canvas (`chart.destroy()`) ครบถ้วน ป้องกัน Zombie Canvas **(ไม่ต้องแก้)** |
+| 5 | `js/modules/stockAiAudit.js` | 113.0 KB | **1,987** | ตรวจสอบคุณภาพข้อมูลสต็อก (Hygiene Audit), Gemini AI จัดหมวดหมู่สินค้า, ดึงภาพ Packshot จาก OpenFoodFacts/Web | โมดูลแยกเฉพาะกิจ ทำงานเมื่อถูกเรียกใช้เท่านั้น **(ไม่ต้องแก้)** |
+
+### 18.3 จุดเฝ้าระวังทางเทคนิค 4 ประเด็น (Technical Surveillance Points)
+
+#### 1. ความซับซ้อนและการแก้ไขโค้ดใน `products.js`
+- **จุดสังเกต:** ไฟล์มีขนาดใหญ่และรวมหลายฟีเจอร์ไว้ด้วยกัน
+- **ความเสี่ยง:** การเข้าไปแก้ไขจุดเล็กๆ ในอนาคต (เช่น Voice หรือ Numpad) ต้องระมัดระวัง Side-effects ไปกระทบฟังก์ชัน CRUD หรือ Search
+- **มาตรการ:** ตรวจสอบด้วย Unit Tests และ Playwright ทุกครั้งที่มีการแก้ไขโค้ดในโมดูลนี้
+
+#### 2. In-Memory Image Cache (`_localImageCache` ใน `products.js`)
+- **จุดสังเกต:** มีการเก็บ Base64 DataURL ของรูปสินค้าที่ถ่ายใหม่ไว้ใน Map เพื่อให้แสดงพรีวิวเร็ว โดย Map นี้ยังไม่มีระบบจำกัดขนาดสูงสุด (No LRU Cap)
+- **ความเสี่ยง:** หากมีการถ่ายรูปสินค้าใหม่ติดต่อกัน 30–50 รูปในรอบเดียว อาจสะสม RAM ~15–20 MB บนแท็บเล็ตที่มี RAM จำกัด (2GB–3GB) อาจเสี่ยงทำให้เบราว์เซอร์รีเฟรชแท็บตัวเอง
+- **มาตรการ:** เฝ้าระวังหากในอนาคตมีพฤติกรรมถ่ายรูปสินค้าใหม่คราวละมากๆ ต่อเนื่อง
+
+#### 3. การถือข้อมูลสินค้าในหน่วยความจำ RAM (`db.products.toArray()`)
+- **จุดสังเกต:** โมดูล `pos`, `products`, `stock-in`, `categories`, และ `stockAiAudit` มีการโหลดสินค้าทั้งหมดขึ้นมาเก็บใน RAM ของแต่ละโมดูล
+- **การประเมิน:** สำหรับร้านค้าปัจจุบันที่มีสินค้า 200–1,500 รายการ กิน RAM รวมเพียง 3–5 MB ซึ่งทำงานได้รวดเร็วมาก (< 1ms) แต่หากในอนาคตฐานข้อมูลขยายแตะ 10,000–20,000 รายการ จะต้องวางแผนปรับเป็น On-demand Query หรือ Web Worker
+
+#### 4. เพดานการดึงข้อมูล 1,000 บิลใน `reports.js` (`fetchSaleItems`)
+- **จุดสังเกต:** ฟังก์ชัน `fetchSaleItems` ดึงข้อมูลสินค้าขายดีโดยจำกัดเพดานไว้ที่ 1,000 บิลแรก (`targetIds.slice(0, 1000)`) เพื่อป้องกันการยิง HTTP Requests ซ้ำๆ ไปยัง Supabase
+- **การประเมิน:** ยอดขายประจำวัน สัปดาห์ และเดือน ซึ่งมีบิลไม่เกิน 1,000 บิล จะได้ข้อมูลที่แม่นยำ 100% แต่การดูสถิติช่วงเวลายาวมาก (เช่น ทั้งปี) ในร้านที่มียอดขายเกิน 1,000 บิล รายการบิลที่เกินเพดานจะไม่ถูกนำมานับในสถิติสินค้าขายดี
+
+### 18.4 ตารางสรุปการประเมินและมติ (Verdict Summary Matrix)
+
+| ส่วนประกอบ / ฟีเจอร์ | ระดับความเสี่ยง | อาการที่อาจเกิดขึ้น | มติทางสถาปัตยกรรม |
+| :--- | :---: | :--- | :---: |
+| `products.js` (4,451 บรรทัด) | ต่ำ | เสี่ยง Side-effects เวลาแก้โค้ด | ❌ **ไม่ต้องแก้** |
+| `pos.js` Hardware Barcode Engine | ต่ำมาก | ความซับซ้อนของ State Barcode/Focus | ❌ **ห้ามแตะต้อง (เสถียรแล้ว)** |
+| `_localImageCache` ใน `products.js` | ปานกลาง | RAM สะสมหากถ่ายรูปสินค้าจำนวนมากติดกัน | ❌ **ยังไม่ต้องแก้** |
+| `toArray()` โหลดสินค้าใน RAM | ต่ำ | ใช้ RAM ซ้ำซ้อนหลายโมดูล | ❌ **ไม่ต้องแก้ (แลกกับความเร็ว)** |
+| `reports.js` เพดาน 1,000 บิล | ปานกลาง | สถิติสินค้าขายดีรายปีอาจไม่นับบิลเกิน 1,000 | ❌ **ยังไม่ต้องแก้** |
 
 ---
 

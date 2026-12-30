@@ -2,8 +2,8 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Pixel POS & AI Inventory - Full Architecture & Component Map (v1.4.20102026)",
-    "output": ".archify/pixel-pos-system.html",
+    "title": "Pixel POS & AI Inventory - Full Architecture & Component Map (v1.4.22122026)",
+    "output": "index.html",
     "quality_profile": "showcase"
   },
   "components": [
@@ -16,11 +16,11 @@
       "icon": "frontend",
       "pos": [
         25,
-        530
+        480
       ],
       "size": [
         125,
-        60
+        160
       ]
     },
     {
@@ -52,7 +52,7 @@
       ],
       "size": [
         145,
-        78
+        90
       ]
     },
     {
@@ -208,7 +208,7 @@
       "icon": "frontend",
       "pos": [
         410,
-        180
+        220
       ],
       "size": [
         150,
@@ -223,7 +223,7 @@
       "tag": "Tier 3: Drawer",
       "icon": "frontend",
       "pos": [
-        410,
+        600,
         250
       ],
       "size": [
@@ -400,7 +400,7 @@
       "icon": "frontend",
       "pos": [
         780,
-        140
+        370
       ],
       "size": [
         155,
@@ -436,7 +436,7 @@
       ],
       "size": [
         155,
-        68
+        80
       ]
     },
     {
@@ -831,18 +831,18 @@
       "dot": "emerald",
       "title": "Tier 3: Sub-Views, Hardware Integration & AI Subsystems",
       "items": [
-        "POS Hardware Barcode: Dual-Threshold Cadence (160ms/350ms wake-up), Thai Pattachote/Kasemani Auto-Correction, Bluetooth Sleep Wake Auto-Sync",
+        "POS Hardware Barcode Engine: Unified 1,000ms jitter threshold, Enter-gated lookup (6-7 & 8+ digits; 1-5 silent reset), 6-State Retro LED Status Dot, Thai layout warning modal (no live Thai-to-digit conversion)",
         "Checkout & Printing: Quick Cash Calculator, Dynamic EMVCo PromptPay QR (CRC16), Split Payment, Web Bluetooth ESC/POS Direct Thermal Printer",
-        "Inventory & Vision: Product CRUD with Thai Voice Dictation, 900x900 Square Camera Viewfinder, Multimodal Gemini Flash OCR Bill Ingestion & Stock AI Hygiene Audit"
+        "Inventory & Vision: Product CRUD with Thai Voice Dictation, 900x900 Square Camera Viewfinder (upload-before-delete safety), Multimodal Gemini Flash OCR Bill Ingestion & Stock AI Hygiene Audit"
       ]
     },
     {
       "dot": "violet",
       "title": "Tier 4: State, Offline-First Persistence & Cloud Resilience",
       "items": [
-        "Zero-Latency Web Audio Engine with preloaded 25 Thai voice tracks (Aoede TTS) + Retro 8-bit Chiptune SFX",
+        "Zero-Latency Web Audio Engine: 25 Thai voice tracks (Aoede TTS) + Retro 8-bit Chiptune SFX + scanner_ready cue (659.25 Hz sine, 90ms, mute-aware)",
         "Local-First Instant Checkout (<50ms) queues to Dexie offline_orders with Resilient Background Sync",
-        "Google Drive CDN (lh3.googleusercontent.com) via GAS Web App with Service Worker Cache-First (pixel-pos-images-v1) and Image Deduplication",
+        "Google Drive CDN (lh3.googleusercontent.com) via GAS Web App with SW Cache-First (1,000 entries, HTML error exclusion, same-fileId fallback, EVICT_IMAGE_CACHE) and shared handleProductImageError() retry/fallback",
         "5-Tier Resilient dbHelper.js (Atomic PostgreSQL RPCs, Dual-Client primary+anon, PGRST204 column pruning, safeIdCompare) & Gemini Multi-Model Fallback"
       ]
     }

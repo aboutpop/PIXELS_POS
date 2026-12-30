@@ -89,41 +89,21 @@
 
 ---
 
-### 📌 กฎข้อที่ 4: กฎระบบดักจับบาร์โค้ดฮาร์ดแวร์และแก้ปัญหาผังแป้นพิมพ์ไทย (Hardware Barcode Engine & Thai Auto-Correction)
-> **Mandate:** ปืนยิงบาร์โค้ดฮาร์ดแวร์ทำงานเสมือนการพิมพ์แป้นพิมพ์ความเร็วสูง (Keyboard Wedge) ระบบต้องดักจับข้อมูลอย่างแม่นยำ ป้องกันปัญหาภาษาไทยทั้งผังเกษมณีและผังปัตตโชติ (โดยเฉพาะแท็บเล็ต Alldocube OS ที่บังคับผังปัตตโชติ) ป้องกันอาการกระตุกของบลูทูธ (Bluetooth Jitter) และตัดการพิมพ์ด้วยมือของมนุษย์:
-1. **In-Memory Capture ผ่าน Physical Keys (`e.code`) (เงื่อนไขที่ 1):**
-   - ดักจับเหตุการณ์ที่ Capture Phase (`window.addEventListener('keydown', ..., true)`)
-   - สกัดตัวเลขจาก `e.code.startsWith('Digit')` และ `e.code.startsWith('Numpad')` หรือใช้ `getCharFromPhysicalEvent(e)`
-   - รองรับ Physical Key `Equal` (`e.code === 'Equal'`) หรือ `e.key === '='` แปลงเป็นตัวเลข `'1'` ทันที เพื่อแก้ปัญหาฮาร์ดแวร์สแกนเนอร์พ่นเครื่องหมาย `=` แทนเลข 1
-   - เมื่อโฟกัสอยู่ที่ช่องบาร์โค้ด (`#pos-barcode-input`) ให้สั่ง `e.preventDefault()` ทันที เพื่อป้องกันไม่ให้อักขระไทยของระบบปฏิบัติการเข้าไปใน DOM แล้วนำค่าตัวเลขจาก `barcodeBuffer` ไปอัปเดตลง `.value` โดยตรง ป้องกัน DOM Repaint Lag
-2. **ระบบความเร็วปรับตัวได้ (Adaptive Cadence Dual-Threshold) (คงเงื่อนไขฮาร์ดแวร์ไว้):**
-   - หัวอ่านบาร์โค้ดบลูทูธไร้สายเมื่อหลับ (Standby/Sleep) แล้วตื่นขึ้นมายิง 1–3 ตัวแรก จะเกิด Latency Spike จากการ Reconnect Handshake (อาจหน่วง 80–150ms)
-   - ปืนสแกนเนอร์ที่ตั้งค่าเป็น Low Transfer Rate หรือการยิงบาร์โค้ดยาว 12–14+ หลัก ต้องขยายช่วง Cadence เพื่อป้องกันการล้างบัฟเฟอร์ทิ้งกลางคัน
-   - **ข้อบังคับ:** ใช้ Dual-Threshold สำหรับโหมดฮาร์ดแวร์สแกนเนอร์:
-     ```javascript
-     const CADENCE_FAST = 160;     // เกณฑ์ความเร็วส่งข้อมูลโหมด Low Transfer Rate & Bluetooth Jitter (120ms - 160ms)
-     const CADENCE_WAKEUP = 350;   // Grace Period สำหรับ 1-3 ตัวแรกช่วงตื่น & BLE Reconnect Handshake (250ms - 350ms)
-     const allowedCadence = (barcodeBuffer.length <= 3) ? CADENCE_WAKEUP : CADENCE_FAST;
-     if (timeDiff > allowedCadence) barcodeBuffer = '';
-     ```
-   - ป้องกันอาการเลขตัวหน้านำหลุดหาย (Dropped Leading Digits) และป้องกันบัฟเฟอร์หลุดกลางคันเมื่อยิงบาร์โค้ดยาว 12–14 หลัก พร้อมตัดการพิมพ์มือของมนุษย์ (> 250ms) ทิ้งอย่างเด็ดขาด
-3. **การประมวลผลเมื่อกด Enter และการรับมือสแกนผิดพลาด:**
-   - เมื่อพบ `Enter` และความยาว Buffer $\ge 8$ หลัก ให้สั่ง `preventDefault()`, `stopPropagation()` (และ `stopImmediatePropagation()`) ล้างตัวแปรบัฟเฟอร์ และส่งเข้า `handleBarcodeScan(scannedCode)` ทันที
-   - หากพบ `Enter` แต่ Buffer มีความยาว $< 8$ หลัก ให้ล้างบัฟเฟอร์ทิ้งทันทีเพื่อป้องกันข้อมูลไม่สมบูรณ์ตกค้างในรอบถัดไป
-   - หากไม่พบสินค้า ให้เปิด `barcode-not-found-modal` ซึ่งมีป้ายตรวจจับความยาวบาร์โค้ด ($< 8$ หลัก) แจ้งเตือนกรณีสัญญาณหลุดสแกนไม่ครบ
-   - ปุ่ม **`❌ สแกนผิดพลาด / ยกเลิก [N]`** ให้ระบบเข้าใจว่าเป็นการสแกนที่ผิดพลาด ล้าง buffer ในระบบ และคืนโฟกัสกลับไปที่ `#pos-barcode-input` ทันทีตามกฎข้อที่ 1
-4. **การเปลี่ยนคีย์ตัวอักษรไทย ปัตตโชติ-ENG โดยอ้างอิงตรงจาก Reference 4 ชุด (เงื่อนไขที่ 2):**
-   - เลิกการใช้เงื่อนไขซับซ้อน (ตัด Signature Scoring, Layout Guessing ออกทั้งหมด)
-   - แปลงแบบตรงตัว 1-to-1 (`THAI_PATTACHOTE_REF_MAP`) ตามตัวอย่างจริงจากเครื่องสแกน:
-     - `=` ➔ `1` (ทุกจุดที่พ่นเครื่องหมาย `=` ออกมาแทนเลข 1)
-     - `ู` ➔ `6` (แถว Shift+6 ผังปัตตโชติ)
-     - `๐-๙` ➔ `0-9`
-     - พร้อม Fallback ปัตตโชติ unshifted (`ุ` ➔ 1, `ี` ➔ 4, `ึ` ➔ 5, `ั` ➔ 6, `่` ➔ 7, `า` ➔ 8, `ส` ➔ 9, `ว` ➔ 0) และเกษมณี
-   - ทุกจุดที่รับ Input บาร์โค้ดแบบ Manual หรือ Paste รวมถึงช่องค้นหาสินค้า ต้องผ่านฟังก์ชัน:
-     ```javascript
-     import { normalizeThaiBarcode } from '../utils/barcodeHelper.js';
-     const cleanBarcode = normalizeThaiBarcode(rawInput);
-     ```
+### 📌 กฎข้อที่ 4: กฎระบบสแกนบาร์โค้ดและเตือนผังแป้นพิมพ์ (Hardware Barcode Engine & Layout Warning)
+> **Mandate:** จับ HID scanner input ด้วยความหน่วงต่ำ ไม่แปลงอักขระไทยเป็นตัวเลข และไม่ส่งข้อมูลค้นหาก่อน scanner ปิดท้ายด้วย `Enter`:
+1. **การดักจับและป้องกันอักขระผิดผัง:**
+   - POS และ Products ดักจับเหตุการณ์ `keydown` ใน Capture Phase และอ่าน ASCII จาก Physical Key Codes; ห้ามแปลง `Equal` เป็น `1` หรือแปลงอักขระไทย/เลขไทยเป็นตัวเลขใน live scanner path
+   - ช่อง scanner ที่กำหนดด้วย `data-barcode-scanner-input` เมื่อได้รับอักขระไทยและ `Enter` ให้แสดง modal แนะนำเปลี่ยนภาษาเป็นอังกฤษแทน not-found; เมื่อกดตกลงให้ล้าง input/buffers และคืนโฟกัสช่องที่เกี่ยวข้อง
+   - ช่องค้นหาชื่อสินค้าแบบไทยและช่องค้นหาแบบผสมห้ามถูกดักเป็น barcode-only; Stock-In picker ยังคงอยู่นอกกฎเตือนผังภาษาเพราะช่องเดียวกันใช้ค้นหาชื่อไทย
+   - `normalizeThaiBarcode()` ห้ามเรียกจาก live scanner input ของ POS, Products, Re-new Barcode, AI Barcode Studio หรือ camera lookup นอก Stock-In; คงพฤติกรรมเดิมของ Stock-In/legacy/import ไว้นอกขอบเขตการเปลี่ยนแปลงนี้
+2. **Adaptive Cadence และการล้าง Buffer:**
+   - POS: ใช้เกณฑ์ jitter เดียว `1,000ms` (`SCAN_JITTER_TIMEOUT_MS`); ขณะไฟสถานะ `#pos-barcode-status-dot` ไม่เป็นสีเขียว (`ready`) ห้าม input จากทางอื่นจนกว่าจะกลับเป็นสีเขียว; หากเกิดการปัดเลขออกกลางคันก่อน `Enter` ให้ถือว่าเลขชุดนั้นผิดโดยปริยายและปัดออกเงียบๆ ด้วยเสียงเตือนเดียวกันกับสแกนสั้น (`scanner_ready`) โดยไม่เปิด `barcode-not-found-modal` (จะเปิด modal ต่อเมื่อเลขครบชุดโดยไม่ถูกปัดแต่หาสินค้าไม่พบ)
+   - Products: ใช้ `200ms` ช่วงต้นและ `120ms` สำหรับตัวถัดไป
+   - เมื่อมี `visibilitychange` / `window.focus` ให้ล้าง POS Buffer เฉพาะเมื่อ keystroke ล่าสุดเกิน `1,000ms`; ค่านี้เป็นเกณฑ์ตรวจตอนเกิด event ไม่ใช่ timer
+3. **ขอบเขตการส่งค้นหา:**
+   - POS ล้างสแกน 1–5 ตัวโดยไม่ค้นหา; ส่ง 6–7 และ 8+ ตัวไป `handleBarcodeScan()` เมื่อ `Enter` ตามหลังไม่เกิน `450ms`
+   - Products ล้างสแกน 1–5 ตัวและส่ง 6+ ตัวเมื่อได้รับ `Enter`
+   - หาก scanner ไม่ส่ง `Enter` ห้ามส่งบัฟเฟอร์ไปค้นหาเอง; หากส่ง 6–7 ตัวไปค้นหาแล้วไม่พบ จึงแสดงคำเตือน short barcode ใน `barcode-not-found-modal`
 
 ---
 
@@ -311,8 +291,13 @@
 3. **มาตรฐานคำเรียกหน่วยสินค้าในหน้า Stock-In (Standard Stock-In Units):**
    - ใช้คำว่า `"กล่อง"` (แทน ลัง), `"จำนวนหน่วยในกล่อง"` (แทน ชิ้นใน 1 แพ็ค), `"กล่องละ"` (แทน ราคาซื้อ/แพ็ค), `"ทุน/หน่วย"` / `"ราคาขาย/หน่วย"` (แทน ทุน/ชิ้น, ราคา/ชิ้น) และ `"หน่วย"` (แทน ชิ้น)
    - ลำดับช่องแถวที่ 4 ในการ์ดรับสินค้า: `จำนวนกล่อง` ➔ `กล่องละ (฿)` ➔ `จำนวนหน่วยในกล่อง` ➔ `ทุน/หน่วย (฿)` ➔ `ราคาขาย/หน่วย (฿)` และย้าย `"รวมรับเข้า"` ไปไว้ขวาสุดของแถวที่ 5
-4. **ระบบกรอบสีเน้นประเภทการรับเงินเพื่อป้องกันการสับสน (Payment Option Mode Attention Engine):**
+4. **ระบบสถานะเป็นกลางและการเน้นสีกรอบประเภทการรับเงิน (Payment Neutral Guard & Mode Attention Engine):**
+   - **สถานะเริ่มต้นเป็นกลาง (Neutral State Guard):** เมื่อเปิดหน้าสรุปบิล (Payment Checkout) ระบบจะเริ่มต้นที่ `activePaymentType = null` เสมอ โดยไม่จำวิธีชำระเงินของบิลก่อนหน้า แท็บทั้ง 3 ยังไม่ถูกเลือก และปุ่มยืนยันด้านขวาจะล็อกเป็นสีเทา (`disabled = true`) แสดงข้อความ "เลือกวิธีชำระ" ป้องกันการคลิกหรือกด Enter สรุปบิลผิดวิธีโดยไม่ได้ตั้งใจ
+   - **Smart Auto-Select เงินสด:** แคชเชียร์สามารถกดเลือกแท็บ `[ เงินสด ]`, แตะปุ่มลัดธนบัตรใดๆ `[ ฿20 - ฿1000 ]`, หรือกดตัวเลข Numpad เพื่อสลับเข้าสู่โหมดเงินสดและปลดล็อกปุ่มยืนยันอัตโนมัติทันที
+   - **โหมด QR และร่วมจ่าย:** บังคับต้องแตะเลือกแท็บอย่างชัดเจนก่อนเสมอ
+   - **การใช้ส่วนลด (Discount):** การเปิดลิ้นชักส่วนลดและกรอกตัวเลขส่วนลดด้วย Numpad จะไม่ทริกเกอร์ Smart Auto-Select และยังคงบังคับให้เลือกวิธีชำระเงินก่อนเสมอ
    - Section ฝั่งขวาในหน้าชำระเงิน (`#pos-checkout-col-right`) ต้องเปลี่ยนสีกรอบอย่างชัดเจนตามประเภทการรับเงิน พร้อมเอฟเฟกต์ Outer Glow:
+     - **สถานะเป็นกลาง (Neutral):** กรอบสีดำสเลทเรโทรสะอาดตา (`border: 3px solid #212C2D`)
      - **เงินสด (CASH):** กรอบสีส้มสดใสเรโทร (`border: 3.5px solid #f97316`)
      - **โอนเงิน / QR (PROMPTPAY):** กรอบสีม่วงเด่นชัด (`border: 3.5px solid #9333ea`)
      - **ร่วมจ่าย (SPLIT: สด+โอน):** กรอบสีชมพูสะดุดตา (`border: 3.5px solid #ec4899`)
@@ -388,7 +373,7 @@
 
 > 🗺️ **แผนภาพสถาปัตยกรรมเชิงโต้ตอบฉบับสมบูรณ์ (Interactive Architecture Diagram):**  
 > รายละเอียดความสัมพันธ์และการไหลของข้อมูลครบทั้ง 4 ลำดับชั้น (Tier 1–4: Shell, Views, Modals & Bento Sub-views, Middleware, Database & External Cloud) ถูกแสดงผลแบบ Visual Interactive HTML ไว้ที่:  
-> 🔗 **[pixel-pos-system.html](file:///e:/xampp/htdocs/myproject/about_pos/.archify/pixel-pos-system.html)**  
+> 🔗 **[pixel-pos-system.html](.archify/pixel-pos-system.html)**  
 > *(สามารถเรียกดู อัปเดต หรือสร้างใหม่ผ่านคำสั่ง `/archify` เมื่อมีการเปลี่ยนแปลงระดับโครงสร้างระบบ)*
 
 ```text
@@ -640,15 +625,24 @@
 
 ---
 
-### 4.8 ตรรกะระบบสแกนบาร์โค้ดฮาร์ดแวร์และการจัดการ Bluetooth Latency Jitter (Adaptive Cadence Scanner Engine)
+### 4.8 ตรรกะระบบสแกนบาร์โค้ดฮาร์ดแวร์และเตือนผังภาษา (Adaptive Cadence & Layout Warning)
 - **สถาปัตยกรรม In-Memory Buffer:**
   - สแกนเนอร์บาร์โค้ดยิงข้อมูลเข้ามาเป็น Keystrokes ถี่ๆ ป้องกันการเด้งของ Virtual Keyboard ด้วยการใช้ `inputmode="none"` บน `#pos-barcode-input`
   - ตรวจจับผ่าน Capture Phase Keydown ก่อนที่ Event จะถึง DOM Elements ป้องกันไม่ให้เบราว์เซอร์กระตุกจากการ Render ทีละตัวอักษร
 - **การจัดการความหน่วง Bluetooth Standby (Reconnection Jitter):**
   - เมื่อสแกนเนอร์พักการใช้งานเกิน 2-3 นาที บลูทูธจะเข้าโหมดประหยัดพลังงาน
-  - ระบบจึงใช้ **Adaptive Cadence (Dual-Threshold)**: ให้ Grace Period 200ms (`CADENCE_WAKEUP`) ในช่วง 1-3 ตัวแรก และปรับเป็น 120ms (`CADENCE_FAST`) เมื่อผ่านตัวที่ 3 เป็นต้นไป เพื่อรองรับโหมด Low Transfer Rate และป้องกันบัฟเฟอร์หลุดเมื่อยิงบาร์โค้ดยาว 12–14 หลัก
+  - ระบบจึงใช้ **Unified 1,000ms Jitter Threshold** (`SCAN_JITTER_TIMEOUT_MS = 1000`) ใน `pos.js` พร้อมล็อก input อื่นขณะไฟสถานะไม่เป็นสีเขียว และปัดชุดเลขที่ถูกตัดขาดกลางคันออกเงียบๆ ก่อน `Enter` เพื่อรองรับ BLE jitter เมื่อยิงบาร์โค้ดยาว 12–14 หลักโดยไม่เปิด not-found modal ผิดพลาด
+- **การส่ง Buffer และการล้างสแกนสั้น:**
+  - POS ค้นหาสินค้าเมื่อมี `Enter` เท่านั้น; 1–5 ตัวถูกล้างโดยไม่ค้นหา ส่วน 6–7 และ 8+ ตัวส่งค้นหาเมื่อ Enter ตามหลังไม่เกิน 450ms
+  - Products ล้าง 1–5 ตัว และค้นหาเฉพาะ 6+ ตัวเมื่อมี `Enter`; ไม่ส่งอัตโนมัติเมื่อ Enter ขาด
+  - เมื่อเกิด `visibilitychange` / `window.focus` ให้ล้าง POS Buffer ที่ไม่มี keystroke ใหม่เกิน 1,000ms; นี่เป็นเกณฑ์ตรวจตอน event เกิด ไม่ใช่ timer
+- **การจัดการอักขระจากผังภาษาไทย:**
+  - ห้ามแปลงอักขระไทยหรือ `=` เป็นตัวเลขในเส้นทางสแกนสด
+  - เมื่อช่องที่ระบุ `data-barcode-scanner-input` ได้รับอักขระไทยตามด้วย Enter ให้แสดง modal แนะนำเปลี่ยนเป็นภาษาอังกฤษ; เมื่อกดตกลงให้ล้าง input/Buffer และคืนโฟกัสช่องสแกนที่เกี่ยวข้อง
+  - ห้ามติด guard นี้กับช่องค้นหาชื่อสินค้า/ช่องค้นหาแบบผสม; Stock-In picker อยู่นอกขอบเขตในรอบนี้
 - **การจัดการกรณีสแกนผิดพลาด (Erroneous / Incomplete Scan Handling):**
   - หากสแกนโดนบาร์โค้ดผิด หรือข้อมูลมาไม่ครบถ้วน โมดัล `#barcode-not-found-modal` จะแสดงข้อมูลความยาวหลักพร้อมคำแนะนำแจ้งเตือนสัญญาณหลุด
+  - บาร์โค้ด 6–7 ตัวที่ส่งค้นหาแล้วไม่พบจะแสดงคำเตือน short barcode; สแกน 1–5 ตัวจะไม่เปิด not-found modal
   - แคชเชียร์สามารถกด `❌ สแกนผิดพลาด / ยกเลิก [N]` หรือปุ่ม `[Esc]`
   - ระบบจะ Dismiss คำขอนี้ ล้าง Buffer และตัวอักษรตกค้าง พร้อมคืนโฟกัสที่ช่องสแกนเพื่อให้ยิงซ้ำได้ทันทีตามกฎข้อที่ 1
 
@@ -695,10 +689,11 @@
 | **Multi-Category Filter Loop Churn ($O(K \times N)$)** | การสั่ง `products.filter()` แยกนับจำนวนสินค้าทีละหมวดหมู่ใน `renderCategories()` ทำให้เกิดลูปเปรียบเทียบซ้ำซ้อนหลักหมื่นรอบ | ปรับเป็น Single-Pass Loop นับจำนวนสินค้าทุกหมวดหมู่ในรอบเดียว ($O(N)$) แล้วเก็บลง Map สำหรับดึงแสดงผลทันที |
 | **Intl.Collator & Array.sort GC Churn** | สร้าง `localeCompare` ใหม่ซ้ำๆ หลายพันครั้งระหว่างเรียงลำดับสินค้า ทำให้เกิด Garbage Collection Stutter บนแท็บเล็ต | ประกาศ `thaiCollator = new Intl.Collator('th')` ตัวเดียวที่ระดับโมดูล และคำนวณสถิติยอดขายแนบไว้ก่อนเริ่ม Sort |
 | **Global Loader Count Inflation & Watchdog** | เรียก `showLoader()` ซ้ำๆ ขณะเปลี่ยนสถานะย่อยแต่เรียก `hideLoader()` ครั้งเดียว ทำให้ตัวนับไม่ลดเป็น 0 และหน้าจอค้างโหลด | ปรับให้ Loader กำหนดเฉพาะข้อความหากเปิดอยู่แล้ว, เพิ่ม Watchdog Timer 30 วินาทีช่วยสั่งปิดฉุกเฉิน, และครอบกระบวนการด้วย `try...finally` เสมอ |
-| **Google Drive CDN Latency & Duplicate Uploads** | เมื่ออัปโหลดรูปใหม่ Google CDN ต้องใช้เวลา 2-10 วินาทีในการกระจาย Edge Node รูปจึงอาจติด 404/403 ในช่วงแรก ทำให้ผู้ใช้กดถ่ายซ้ำ | ใช้ Instant Memory Cache (`_localImageCache`) แสดงรูปทันที 100%, มี Smart Retry พร้อม Fallback URLs, และส่ง `oldFileId` ให้ Apps Script ย้ายรูปเก่าลงถังขยะ |
+| **Google Drive CDN Latency & Photo Replacement Safety** | การย้ายรูปเก่าลงถังขยะระหว่างอัปโหลด ก่อนบันทึก URL รูปใหม่ลงฐานข้อมูลสำเร็จ อาจทำให้สินค้าสูญเสียรูปเดิมเมื่อการบันทึกล้มเหลว; รูปใหม่อาจติด 404/403 ชั่วคราวระหว่าง CDN กระจายไฟล์ | ใช้ Instant Memory Cache (`_localImageCache`) และ Smart Retry/Fallback URLs; อัปโหลดโดยไม่ส่ง `oldFileId`, บันทึก URL ใหม่ให้สำเร็จก่อน แล้วจึงเรียก GAS `deleteImage` เพื่อลบรูปเก่า |
 | **Inventory Massive DOM & Table Lag (Pagination)** | เรนเดอร์สินค้าทั้งหมดลง DOM ในคราวเดียวทำให้หน้าจอหน่วงและ Scrollbar ยาวผิดรูป | กำหนด Pagination 25 รายการต่อหน้า (`pageSize = 25`), ซ่อนแถบตัดหน้าอัตโนมัติหากสินค้า $\le 25$ รายการ, และรีเซ็ตกลับหน้า 1 เสมอเมื่อค้นหา |
 | **Fragmented Camera & Viewfinder Architecture** | การใช้ `<input type="file" capture="environment">` ตรงๆ ทำให้หลุดไปเปิดกล้องระบบปฏิบัติการ ขาดกรอบพรีวิว 1:1 และไม่มีแถบความคืบหน้า | เชื่อมโยงเข้ากับ Retro Live Camera Viewfinder Modal (`#prod-camera-modal`) ผ่าน `openQuickPhotoForStockIn()` ได้กรอบสี่เหลี่ยม 900×900 px พร้อมปุ่มสลับกล้องและแถบ % อัปโหลด |
 | **Product Modal Cost Hydration & Overwrite Risk** | เมื่อเปิด Modal แก้ไขสินค้า หากไม่ได้ populate `this.inputCost.value` จาก `product.cost` ค่าจะค้างเป็น `0.00` และหากบันทึกจะ overwrite ทับต้นทุนจริง | ใน `openEditProductModal` ต้องดึง `product.cost` มาจัดฟอร์แมตทศนิยมกำหนดลง `this.inputCost.value` เสมอ และใน `openAddProductModal` ต้องรองรับ `initialCost` |
+| **Stock-In EX-VAT Package Quantity & Cost Source Drift** | OCR อาจสับสนขนาดลังชั้นนอกกับแพ็กที่ซื้อจริง และการปัดต้นทุนแพ็กเหลือ 2 ตำแหน่งหรืออัปเดตเพียงบาง DOM ทำให้ทุน/หน่วยและยอดรับเข้าไม่ตรงกัน | TYPE A ให้แยก `purchase_qty`, `pieces_per_pack`, `total_pieces`, ยอดก่อน VAT และยอดหลัง VAT; คำนวณ VAT เฉพาะ EX_VAT และคงความละเอียดต้นทุน 3 ตำแหน่ง จากนั้นให้เครื่องคำนวณและปุ่มเลือกทุนใช้ staging state เดียวและ rerender ทั้งการ์ด/ตาราง |
 | **Duplicate Event Binding & False Failure on Order Void** | ใน `orders.js` หากไม่ได้ครอบด้วย `_domEventsBound` การสลับหน้าไปมาจะผูก click listener ซ้ำหลายชั้น ทำให้คำสั่ง Void ยิงซ้ำและสายหลังแจ้ง Alert ล้มเหลว | ครอบ Static DOM Events ด้วย `_domEventsBound` ตามกฎข้อที่ 11, เพิ่มตัวแปร `isVoiding` ล็อกการส่งคำสั่งซ้ำ, และใช้ Inline Confirmation Panel ในตัว |
 | **Orders Pagination & KPI Summary Mismatch** | หากคำนวณยอดขายรวมและกำไรสุทธิรวมจากเฉพาะ 25 รายการในหน้าที่กำลังเปิดอยู่ สถิติสรุปบนการ์ดด้านบนจะผิดพลาด | คำนวณสรุปยอดขายรวม ต้นทุนรวม และกำไรสุทธิ (`updateSummaryKPIs()`) จาก **บิลทั้งหมดที่ผ่านการกรอง (Total Filtered Orders)** เสมอ ไม่ใช่เฉพาะ 25 รายการในหน้าปัจจุบัน |
 | **Orders History Bento Summary Cards & Prev-Period Math** | ย้ายการ์ดสรุปยอดมาที่หน้า Orders ต้องคำนวณเปรียบเทียบกับช่วงเวลาก่อนหน้า (Previous Period) แบบ Real-time | ฟังก์ชัน `getOrderPrevDateRangeBounds()` ช่วยคำนวณกรอบเวลาย้อนหลัง (วันนี้เทียบเมื่อวาน, สัปดาห์นี้เทียบสัปดาห์ก่อน) ด้วย Local Timezone อย่างแม่นยำ |
@@ -718,6 +713,7 @@
 | **Zero-Stock Product Edit Overwrite Risk** | เมื่อเปิด Modal แก้ไขสินค้า สินค้าที่หมดสต็อก (`stock = 0`) จะถูกมองว่าค่าว่างแล้วเขียนทับเป็น `'10'` อัตโนมัติ | ใน `updateTrackStockUI` ต้องไม่เขียนทับค่า `'0'` ด้วย `'10'` เด็ดขาด (`0` เป็นค่าปกติของสินค้าหมดสต็อก) อนุญาตให้ใส่ค่าเริ่มต้นเฉพาะเมื่อช่องกรอกว่างเปล่า |
 | **Tab-Switching POS De-hydration & Stuck Barcode Digits** | สลับจาก POS ไปหน้าอื่นแล้วกลับมา POS หากไม่สั่ง `init()` ซ้ำ ระบบจะค้างสถานะถูกทำลาย ไม่มีสแกนเนอร์ และตัวเลขบาร์โค้ดยิงเข้าช่องค้นหาค้าง | ใน `index.html` ฟังก์ชัน `switchView()` เมื่อ `targetTabId === 'pos'` ต้องสั่ง `await window.posEngine.init()` เสมอ และจัดลำดับ `initHardwareBarcodeScanner()` ทันทีที่ 0ms |
 | **Google Drive CORS Blocker** | URL รูปภาพของ Google Drive ในรูปแบบ `drive.google.com/file/d/...` ถูกบล็อกด้วยนโยบาย CORS | แปลง URL ผ่านฟังก์ชัน `formatGoogleDriveUrl()` ใน `gdrive.js` ให้อยู่ในรูป Google CDN Direct Link (`https://lh3.googleusercontent.com/d/...`) เสมอ |
+| **GAS `SpreadsheetApp.openById` Permission Error on Existing Deployment** | เมื่ออัปเกรด `Code.gs` จากโปรเจกต์อัปโหลดรูป (`DriveApp`) เพื่อเพิ่ม Google Sheets Sync (`SpreadsheetApp`) แล้ว Deploy New version ทันที GAS อาจไม่ขอสิทธิ์ `spreadsheets` ใหม่ให้อัตโนมัติ และ `doGet()` ที่อ่านเฉพาะ `PropertiesService` จะผ่านเป็นปกติ | ต้องให้เจ้าของสคริปต์รัน `authorizePermissions()` ใน Apps Script Editor 1 ครั้ง (คลิก `Click here to provide permissions` หากขึ้นใน Execution log) แล้วค่อย Deploy New version; `doGet()` ส่ง `sheetsAuthorized` ผ่าน `ScriptApp.getAuthorizationInfo(FULL)` และ `postMonthlySales()` แปล `GAS_PERMISSION_REQUIRED` เป็นคำแนะนำภาษาไทย |
 | **Gemini Search Grounding & JSON MimeType Conflict (HTTP 400)** | ใน Gemini REST API (`v1beta`) การใช้ `tools: [{ google_search: {} }]` ร่วมกับ `generationConfig: { responseMimeType: "application/json" }` จะเกิดข้อผิดพลาด HTTP 400 Invalid Argument ทันที | เมื่อใช้ Search Grounding ต้องละเว้น `responseMimeType`, กำชับโครงสร้าง JSON ใน Prompt แทน, สกัด JSON จาก `parts.map(p => p.text).join('')`, และทำ Smart Fallback ยิงแบบไม่มี tool หากล้มเหลว |
 | **Gemini 2.5 Model Access Restriction (HTTP 404 NOT_FOUND)** | Google จำกัดสิทธิ์โมเดลตระกูล `gemini-2.5-*` สำหรับโปรเจกต์/API Key ใหม่ (คืนค่า `404: This model models/gemini-2.5-flash is no longer available to new users`) แม้จะยังปรากฏใน `GET /v1beta/models` | ห้าม Hardcode โมเดลเดี่ยวเด็ดขาด ต้องใช้ `getCandidateGeminiModels()` และ `markModelUnavailable()` ใน `geminiApi.js` เพื่อไล่ระดับ Fallback อัตโนมัติ (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.7-flash`, `gemini-flash-latest`, `gemini-2.0-flash`, `gemini-2.5-flash`) และจำโมเดลที่สำเร็จลง `localStorage` |
 | **Tailwind Gradient Background Computed Style Contrast Gotcha** | Element ที่ใส่เฉพาะ `bg-gradient-to-...` จะมีค่า `window.getComputedStyle(el).backgroundColor` เป็น `rgba(0, 0, 0, 0)` ทำให้การตรวจ Contrast ผ่าน Playwright ไต่ไปวัดกับพื้นหลังแม่จนเกิด False Alarm | กำหนดคลาสสีพื้นหลังทึบนำหน้า Gradient เสมอ เช่น `bg-purple-700 bg-gradient-to-r ...` เพื่อให้ได้ค่า RGB ชัดเจนในการคำนวณ Contrast และปลอดภัยต่อการเรนเดอร์ |
@@ -729,7 +725,16 @@
 | **SVG Data URI Quote Escaping in Inline `onerror` Handlers** | การส่ง Raw SVG Data URI (`data:image/svg+xml;utf8,<svg ...>`) ลงใน inline HTML `onerror="this.src='...'"` ทำให้ single/double quotes ใน SVG ชนกับ HTML attribute จน Syntax พังและรูปไม่แสดง | แปลง SVG เป็น Base64 Data URI (`data:image/svg+xml;base64,...`) ผ่าน `btoa(unescape(encodeURIComponent(svg)))` หรือ `Buffer.from(svg).toString('base64')` ซึ่งไม่มีเครื่องหมาย quote ปลอดภัย 100% ต่อ inline handlers |
 | **Cart Item Image Fallback & Undeclared `rawImg` Scope Crash** | ใน `pos.js` (`updateCartUI`) การปรับให้ตะกร้าใช้รูปจำลองตามหน่วยนับหากเผลอลบตัวแปร `const rawImg = item.image_url || product?.image_url;` จะทำให้เกิด `ReferenceError: rawImg is not defined` ทันทีที่เรนเดอร์การ์ด ส่งผลให้ตัวเลขยอดรวมและป้ายจำนวนนับขึ้นปกติแต่รายการสินค้าในตะกร้าค้างอยู่ที่หน้าต่างว่างเปล่า | ใน `updateCartUI()` ต้องสกัด `const rawImg = item.image_url || product?.image_url;` ก่อนคำนวณ `imgSrc` เสมอ และมีชุดทดสอบ `test_pos_cart_render.js` ตรวจจับการเรนเดอร์ทั้งกรณีมีรูปและไม่มีรูป |
 | **Settings Sub-Tab Horizontal Ergonomics & Two-Word Limit (Profile A)** | การตั้งชื่อปุ่ม Sub-Tab ในหน้า `views/settings.html` ยาวเกินไป ทำให้แถบแท็บ 6 ตัวแตกเป็น 2 บรรทัดบนจอแท็บเล็ต 1024×640 px เสียความสมดุลของ Retro Arcade Layout | จำกัดความยาวชื่อปุ่มแท็บไม่เกิน 2 คำ (เช่น `<i class="fa-solid fa-brain text-purple-700"></i> <span>Gemini AI</span>`) เพื่อให้ทั้ง 6 แท็บเรียงกันใน 1 แถวพอดี และนำชื่อทางการเต็มไปใส่ในหัวข้อ Hero Card ด้านในแท็บแทน |
-| **POS Barcode Scanner Bluetooth Reconnect & Screen Wake Desync** | เมื่อแท็บเล็ตพักหน้าจอ (`screen sleep`) โฟกัสบน Window และ Input หลุด (`document.activeElement` ค้างที่ `BODY`) และเมื่อเปิดจอยิงบาร์โค้ดทันที ช่วง Reconnect Handshake เกิด Latency Spike (200–350ms) เกิน `CADENCE_WAKEUP` เดิม (220ms) ทำให้ Buffer ถูกล้างทิ้ง และคำสั่ง `.focus()` โดนบล็อกเพราะยังไม่มี User Gesture | 1. ผูก `visibilitychange` และ `window.focus` สั่งล้าง Stale Buffer และ Force Refocus (`focusBarcodeInput(50, true)`)<br>2. ขยาย `CADENCE_WAKEUP` สู่ `350ms` สำหรับ 1–3 ตัวแรก<br>3. ปรับ `handleGlobalBarcodeKeydown` ให้อัปเดต `barcodeInput.value` และ `preventDefault()` โดยตรงแม้ไม่ได้โฟกัสช่องบาร์โค้ด |
+| **POS Barcode Scanner Bluetooth Reconnect & Screen Wake Desync** | เมื่อแท็บเล็ตพักหน้าจอ (`screen sleep`) เหตุการณ์ `visibilitychange` / `window.focus` อาจล้าง Buffer ที่กำลังรับสแกน และ BLE latency ทำให้ตัวเลขหน่วงเกิน 160–350ms | 1. ผูก `visibilitychange` และ `window.focus` เพื่อคืนโฟกัส แต่ล้าง Buffer ที่ idle เกิน 1,000ms เท่านั้น<br>2. ใช้เกณฑ์ jitter เดียว 1,000ms ล็อก input อื่นขณะไฟสถานะไม่เขียว และปัดชุดเลขที่ถูกตัดกลางคันทิ้งเงียบๆ ด้วยเสียง `scanner_ready`<br>3. สกัดตัวอักษรจาก Physical Key Code และไม่แปลงผังภาษาใน live scanner path; อักขระไทยตามด้วย Enter แสดง modal เปลี่ยนภาษา |
+| **Same-Day Cache Version Bump Collision** | `tools/bump-version.js` สร้างค่าเริ่มต้นจากวันที่เท่านั้น การรันซ้ำในวันเดียวกันจึงอาจใช้ `APP_VERSION` เดิมและไม่ทำลาย browser cache | หากค่าเริ่มต้นซ้ำกับเวอร์ชันปัจจุบัน ให้ส่ง unique version ผ่าน argument ที่รองรับ เช่น `npm run bump -- 1.4.<date>.1`; ห้ามแก้ `config.js` หรือ `sw.js` ด้วยมือ |
+| **Orders & AI-Analytics PostgREST Ceiling & Server-Side Date Range Mismatch** | ใน `orders.js` ฮาร์ดโค้ด `.limit(500)` โดยไม่กรองช่วงวันที่ที่ฝั่ง Supabase ทำให้บิลถูกตัดเหลือ 500 รายการล่าสุด และใน `reports.js` คิวรี่ไม่มี Pagination จึงติดเพดานเริ่มต้น 1,000 รายการของ PostgREST/Supabase ส่งผลให้ผลรวมยอดขายเดือนนี้/เดือนที่แล้วของสองหน้าไม่เท่ากันและไม่ตรงกับความจริง | 1. ใน `orders.js` ส่งช่วงวันที่ (`queryStartIso`, `queryEndIso`) ไปกรองที่ฐานข้อมูล Supabase ตั้งแต่ต้นน้ำ และรีโหลดข้อมูลเมื่อเปลี่ยนแท็บวันที่<br>2. ทั้งใน `orders.js` และ `reports.js` ใช้ Chunked Range Pagination (`.range(from, from + CHUNK_SIZE - 1)`) วนลูปดึงข้อมูลจนครบทุกแถว ปลดล็อกเพดาน 1,000 แถวของ Supabase ถาวร |
+| **POS Rapid Confirmation & Checkout Persistence Delay** | การยืนยันหลายครั้งก่อน Dexie เขียนข้อมูลเสร็จอาจทำให้ checkout หลายชุดหักสต็อกและเข้าคิวแยกกัน ขณะเดียวกันการ `bulkPut` สินค้าทั้งแคตตาล็อกทำให้หน้าสำเร็จแสดงช้า | ตั้ง checkout lock แบบ synchronous ก่อน `await` แรกทุกช่องทาง, บันทึกเฉพาะสินค้าที่สต็อกเปลี่ยนและเพิ่มคิวบิลใน Dexie transaction เดียว แล้วค่อยแสดง Stage Clear; คง Supabase sync แบบ background และตรวจบิลซ้ำด้วย idempotency เดิม |
+| **Hidden Orders Refresh Covers POS Checkout Modal** | `orders:changed` ที่ emit หลังชำระเงินอาจทำให้ listener ของหน้า Orders ที่ยังทำงานอยู่เรียก `loadOrders()` และเปิด Global Processing Loader ทับ Stage Clear ทั้งที่หน้า Orders ถูกซ่อน | ใน `OrdersModule` รีเฟรชจาก event เฉพาะเมื่อ `#view-orders` มองเห็นอยู่; หน้า Orders จะโหลดข้อมูลใหม่ตามปกติเมื่อเปิดใช้งาน |
+| **Global Loader Overlaps Checkout Success Modal** | Loader จากงาน/การสลับแท็บก่อนหน้าอาจยัง active เมื่อ checkout สำเร็จและกลับหน้า POS ทำให้ overlay ทับ Stage Clear หรือการปิด loader แบบ force ทำให้งานอื่นหายไป | ใช้ `suspendLoader()` ตอนเปิด Stage Clear และคืน loader หลังปิด modal; ถ้างานเบื้องหลังเสร็จระหว่าง modal เปิด ให้ไม่แสดง loader ซ้ำ |
+| **Order Void Detail Modal Stays Open After Success** | Flow สำเร็จซ่อนเฉพาะแผงยืนยันและคง Modal รายละเอียดไว้เพื่อแสดง success banner ทำให้ปุ่ม/เนื้อหายกเลิกบิลยังค้างซ้อนกับหน้าประวัติ | เมื่อ Void สำเร็จ ให้อัปเดตตารางและ emit events ก่อนเรียก `closeDetailModal()`; เมื่อ Void ล้มเหลวคง Modal และแผง error ไว้ให้ลองใหม่ |
+| **Web Bluetooth API vs Barcode Scanner HID Blocklist (0x1812)** | ปืนสแกนเนอร์บาร์โค้ดบลูทูธส่วนใหญ่ในท้องตลาด (รวมถึงปืนที่ระบุชื่อ BLE เช่น "BarCode Scanner BLE") ทำงานในโปรไฟล์ Bluetooth BLE HID (Keyboard Emulation over GATT) ซึ่งส่งข้อมูลผ่าน Service มาตรฐาน `0x1812` โดย Chromium (Google Chrome) กำหนดให้ `0x1812` อยู่ใน Web Bluetooth Security Blocklist ถาวร ทำให้หน้าเว็บไม่สามารถรับข้อมูลบาร์โค้ดผ่าน Web Bluetooth API ได้ (เห็นเฉพาะ `0x180a`) | หลีกเลี่ยงการพึ่งพา Web Bluetooth API สำหรับปืนสแกนเนอร์ทั่วไป เว้นแต่ตัวปืนจะมีโหมด Bluetooth SPP (Serial Port Profile) ที่ส่งผ่าน Custom UART โดยเฉพาะ; ยึดถือ **📌 กฎข้อที่ 4 (Hardware Barcode Engine & Layout Warning)** ร่วมกับ **📌 กฎข้อที่ 19 (Unified Single Toggle 🔫 / ⌨️)** เป็นสถาปัตยกรรมหลักที่มีเสถียรภาพสูงสุด |
+| **Stock-In Cost Override Desync & Mobile Card Lag** | เมื่อสลับเลือกทุนเดิม/ทุนใหม่ใน Modal หากเรียกเพียง `renderStagingTable()` จะทำให้การ์ดบนแท็บเล็ตและมือถือ (Card View) ไม่รีเรนเดอร์ และหาก Badge ไม่สะท้อน `cost_source` ('existing' ➔ Slate, 'receipt' ➔ Rose/Emerald, 'manual' ➔ Sky) ผู้ใช้จะสับสนว่าทุนเดิมมีผลแล้วหรือไม่ | ใน `applyCostOverride()` ต้องเรียกทั้ง `renderStagingCards()` และ `renderStagingTable()`, เพิ่ม Active Indicator (`✓ กำลังใช้...`) และ Ring Highlight ใน Modal พร้อมสลับสไตล์ Badge ตาม `cost_source` ทันที |
+| **SW Image Cache Pressure & POS Barcode Scan Jitter (Field Observation — Hypothesis)** | *(สังเกตจากการใช้งานจริง 4–5 วันหลัง รอบอัปเดต Image Pipeline / `v1.4.22122026`)*: พบว่า barcode scan error ในหน้า POS ลดลงอย่างมีนัยสำคัญ ซึ่งมีกลไกที่เป็นไปได้ทางอ้อม: ก่อนอัปเดต `IMAGE_CACHE` เก็บได้เพียง 250 รูปและอาจแคช opaque/HTML error ค้างไว้ ทำให้ `renderProducts()` / `renderCart()` ยิง network + decode + `onerror` SVG fallback ซ้ำๆ จนอาจรบกวน main thread ระหว่าง `keydown` (เกณฑ์ `SCAN_JITTER_TIMEOUT_MS = 1000ms`). *หมายเหตุ:* ยังไม่ยืนยันว่าเป็นสาเหตุเดี่ยว เพราะมีการจูนสแกนเนอร์ (รอบปรับสแกนเนอร์ก่อนหน้า, รอบปรับสแกนเนอร์ก่อนหน้า) มาก่อนหน้าไม่นาน | คงแนวทางเสิร์ฟรูปสินค้าจาก Local Cache (`IMAGE_CACHE` 1,000 รายการ + `EVICT_IMAGE_CACHE` + `handleProductImageError()`) เป็นมาตรฐานของหน้า POS; หากต้องการพิสูจน์สาเหตุให้ชัดเจน ให้เก็บเทียบค่า `abortActive` / `timeDiff` ผ่าน `scannerTelemetry` (`Settings > Utilities > Scanner tuning`) ระหว่างตอนแคชรูปครบ vs หลังล้างแคช |
 
 ---
 
@@ -751,7 +756,7 @@
    - ใช้ `playAudio('select')` เมื่อกดปุ่มสลับธีม หรือเลือกตัวเลือก
    - ใช้ `playAudio('powerup')` เมื่อนำเข้าสินค้าหรือรับสต็อกสำเร็จ
 3. **การออกแบบและ Touch Ergonomics สไตล์ Retro Arcade (/ux-ui):**
-   - อ้างอิงมาตรฐานจาก Skill [`/ux-ui`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/ux-ui/SKILL.md) เพื่อคุมทิศทาง User Interface ทั้งระบบ
+   - อ้างอิงมาตรฐานจาก Skill [`/ux-ui`](.agents/skills/ux-ui/SKILL.md) เพื่อคุมทิศทาง User Interface ทั้งระบบ
    - **ห้าม "แปะพลาสเตอร์ยา" (Strictly Anti-Band-Aid):** ห้ามใช้ inline `style="..."` หรือ `!important` เฉพาะหน้าเพื่อดันตำแหน่ง ให้แก้ที่ระดับโครงสร้าง Flex/Grid และ Component Class กลาง
    - **ความสม่ำเสมอของ Elements (Holistic Uniformity):** ปุ่มที่ทำงานเหมือนกัน (เช่น ปุ่มบันทึก, ปุ่มยกเลิก, ปุ่ม +/- เพิ่มลดจำนวน, ลูกศร ◀/▶ ซ้ายขวา) ต้องมีขนาด สไตล์ สี และฟอนต์ที่เหมือนกันทั้งระบบ
    - **ประหยัดพื้นที่พิกเซล (Zero Space Waste):** กระชับช่องว่าง `gap-1`, `gap-1.5`, `p-1`, `p-1.5` เพื่อให้แสดงข้อมูลได้หนาแน่นและมีประโยชน์สูงสุดบนหน้าจอแท็บเล็ต **1024 x 640 px (Landscape)**
@@ -815,30 +820,30 @@ graph TD
 ### 1. Model Context Protocol (MCP Servers)
 - **`gemini-api-docs` (Active & Eager Loaded):**
   - **บทบาท:** สตรีมและค้นคว้าเอกสารทางการ (Official SDK & API Documentation) ของ Google Gemini API โดยตรงแบบ Real-time
-  - **การใช้งานในระบบ:** รองรับการอ้างอิง Method, Parameter และ Best Practice สำหรับฟังก์ชัน AI Vision OCR ใน [js/utils/geminiApi.js](file:///e:/xampp/htdocs/myproject/about_pos/js/utils/geminiApi.js) (สแกนบิลใบเสร็จรับเงิน/ใบส่งสินค้าเข้าสต็อก)
+  - **การใช้งานในระบบ:** รองรับการอ้างอิง Method, Parameter และ Best Practice สำหรับฟังก์ชัน AI Vision OCR ใน [js/utils/geminiApi.js](js/utils/geminiApi.js) (สแกนบิลใบเสร็จรับเงิน/ใบส่งสินค้าเข้าสต็อก)
   - **ความปลอดภัยและกฎระเบียบ:** ไม่มีการส่งหรือจัดเก็บรหัสผ่านหรือความลับใดๆ
 
 > 💡 **นโยบายความปลอดภัยของ MCP ภายนอก (Security & Rule Compliance):**  
-> สำหรับฐานข้อมูล Supabase / PostgreSQL ปัจจุบันระบบใช้สถาปัตยกรรม **Dual-Client PostgREST Fallback ผ่าน [`js/utils/dbHelper.js`](file:///e:/xampp/htdocs/myproject/about_pos/js/utils/dbHelper.js)** ตามกฎข้อที่ 2 อย่างรัดกุม โดยไม่ใช้ Postgres TCP MCP Server เพื่อป้องกันความเสี่ยงต่อการหลุดของ Database Password หรือ Secret Connection String สอดคล้องตาม **📌 กฎข้อที่ 10 (Zero Secret Exposure Mandate)** อย่างเคร่งครัด
+> สำหรับฐานข้อมูล Supabase / PostgreSQL ปัจจุบันระบบใช้สถาปัตยกรรม **Dual-Client PostgREST Fallback ผ่าน [`js/utils/dbHelper.js`](js/utils/dbHelper.js)** ตามกฎข้อที่ 2 อย่างรัดกุม โดยไม่ใช้ Postgres TCP MCP Server เพื่อป้องกันความเสี่ยงต่อการหลุดของ Database Password หรือ Secret Connection String สอดคล้องตาม **📌 กฎข้อที่ 10 (Zero Secret Exposure Mandate)** อย่างเคร่งครัด
 
 ---
 
 ### 2. สกิลเฉพาะทางของโปรเจกต์ (Workspace Skills ใน `.agents/skills/`)
 โปรเจกต์ได้ติดตั้งและปรับแต่ง Workflows พิเศษ 13 สกิลเพื่อการพัฒนาที่แม่นยำและไม่เกิด Regression:
 
-1. **[`/advisor`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/advisor/SKILL.md) (Project Advisor Agent):** ที่ปรึกษาตรวจสอบสถาปัตยกรรมระบบและ Code Review อิงจากโครงสร้างโค้ดจริง
-2. **[`/my-dev-update`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/my-dev-update/SKILL.md) (Senior POS Reviewer & Antigravity Prompt Architect):** ซิงค์สถานะโปรเจกต์ ตรวจสอบความตรงกันของ `.archify` กับเอกสารหลัก และสวมบทบาท Senior POS Developer แนว Retro Pixel เพื่อออกแบบคำสั่ง Prompt แบบประหยัด Token สำหรับ Antigravity IDE โดยไม่เขียนโค้ดเอง
-3. **[`/pos-patterns`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/pos-patterns/SKILL.md) (Reusable Patterns & Token-Saving Cookbook):** คลังแพตเทิร์นมาตรฐาน `P1`–`P6` (Filter Pills + Pagination + Draft Sync, Sub-View & Camera Lifecycle, Dual-Theme Bento & Pixel Icons, POS Product Cards & Thai Diacritics Guard, Core Guardrails, และ Verification Gate) ที่ใช้ร่วมกันระหว่าง Prompt Architect และ IDE Agent เพื่อประหยัด Token 60–75%
-4. **[`/bug-fix`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/bug-fix/SKILL.md) (Root-Cause Bug Resolution):** วิเคราะห์หาสาเหตุรากเหง้า (RCA) และแก้ไขเชิงโครงสร้างเพื่อป้องกันปัญหาเดิมซ้ำ
-5. **[`/voice-to-cart`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/voice-to-cart/SKILL.md) (Voice-to-Cart Specialist):** ดูแลระบบสั่งซื้อด้วยเสียงภาษาไทย สถาปัตยกรรม 3-Tier Multi-Level Priority และ Tone-Agnostic Matching
-6. **[`/ux-ui`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/ux-ui/SKILL.md) (Retro Arcade UX/UI Specialist):** ควบคุมสุนทรียภาพ Retro 8-bit/16-bit, ความกลมกลืนของสไตล์ และ Compact Touch Ergonomics บนแท็บเล็ต 1024x640
-7. **[`/performance-optimizer`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/performance-optimizer/SKILL.md) (Performance & Memory Leak Specialist):** ตรวจสอบและกำจัดปัญหาความหน่วง, Memory Leaks, และ Dead-Code บนแท็บเล็ตและมือถือ
-8. **[`/webapp-testing`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/webapp-testing/SKILL.md) (Playwright Webapp Testing):** ชุดเครื่องมือรันเทสต์ ตรวจสอบ DOM Elements, Console Logs, และจับภาพหน้าจอ
-9. **[`/update`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/update/SKILL.md) (Project Catch-Up Skill):** สรุปสถานะล่าสุดและเชื่อมโยงบริบทจาก [WRAPUP.md](file:///e:/xampp/htdocs/myproject/about_pos/.agents/WRAPUP.md) สำหรับการรับไม้ต่อเซสชันใหม่ทันที
-10. **[`/wrap-up`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/wrap-up/SKILL.md) (Session Wrap-Up):** รวบรวมงานที่ทำเสร็จ บันทึก Gotchas อัปเดต [WRAPUP.md](file:///e:/xampp/htdocs/myproject/about_pos/.agents/WRAPUP.md) และ [AGENTS.md](file:///e:/xampp/htdocs/myproject/about_pos/AGENTS.md)
-11. **[`/new-feature`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/new-feature/SKILL.md) (Feature Development Workflow):** เวิร์กโฟลว์สร้างฟีเจอร์ใหม่ที่มี Git Recovery Checkpoint และ Phased Validation
-12. **[`/image-pipeline-auditor`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/image-pipeline-auditor/SKILL.md) (Image Pipeline Specialist):** ตรวจสอบและดูแลระบบอัปโหลดรูปผ่าน Google Apps Script, Google Drive และ CDN Latency Fallback
-13. **[`/archify`](file:///e:/xampp/htdocs/myproject/about_pos/.agents/skills/archify/SKILL.md) (Interactive Architecture & System Mapper):** สร้างและตรวจสอบแผนภาพสถาปัตยกรรมระบบ [pixel-pos-system.html](file:///e:/xampp/htdocs/myproject/about_pos/.archify/pixel-pos-system.html), Workflow, Sequence, Data-Flow และ Lifecycle แบบ Standalone Interactive HTML พร้อม Inline SVG, โหมด Dark/Light, เส้นทางเคลื่อนไหว (Trace Motion) และส่งออก PNG/SVG/WebM คุณภาพสูง (ยึดหลัก *Conditional Update*: ตรวจสอบก่อนเสมอว่ามีการเปลี่ยนแปลงระดับโครงสร้างสถาปัตยกรรมต่างไปจากเดิมหรือไม่ หากมีจึงแก้ไขและคอมไพล์ใหม่ หากไม่มีห้ามรันซ้ำเพื่อประหยัดทรัพยากร)
+1. **[`/advisor`](.agents/skills/advisor/SKILL.md) (Project Advisor Agent):** ที่ปรึกษาตรวจสอบสถาปัตยกรรมระบบและ Code Review อิงจากโครงสร้างโค้ดจริง
+2. **[`/my-dev-update`](.agents/skills/my-dev-update/SKILL.md) (Senior POS Reviewer & Antigravity Prompt Architect):** ซิงค์สถานะโปรเจกต์ ตรวจสอบความตรงกันของ `.archify` กับเอกสารหลัก และสวมบทบาท Senior POS Developer แนว Retro Pixel เพื่อออกแบบคำสั่ง Prompt แบบประหยัด Token สำหรับ Antigravity IDE โดยไม่เขียนโค้ดเอง
+3. **[`/pos-patterns`](.agents/skills/pos-patterns/SKILL.md) (Reusable Patterns & Token-Saving Cookbook):** คลังแพตเทิร์นมาตรฐาน `P1`–`P6` (Filter Pills + Pagination + Draft Sync, Sub-View & Camera Lifecycle, Dual-Theme Bento & Pixel Icons, POS Product Cards & Thai Diacritics Guard, Core Guardrails, และ Verification Gate) ที่ใช้ร่วมกันระหว่าง Prompt Architect และ IDE Agent เพื่อประหยัด Token 60–75%
+4. **[`/bug-fix`](.agents/skills/bug-fix/SKILL.md) (Root-Cause Bug Resolution):** วิเคราะห์หาสาเหตุรากเหง้า (RCA) และแก้ไขเชิงโครงสร้างเพื่อป้องกันปัญหาเดิมซ้ำ
+5. **[`/voice-to-cart`](.agents/skills/voice-to-cart/SKILL.md) (Voice-to-Cart Specialist):** ดูแลระบบสั่งซื้อด้วยเสียงภาษาไทย สถาปัตยกรรม 3-Tier Multi-Level Priority และ Tone-Agnostic Matching
+6. **[`/ux-ui`](.agents/skills/ux-ui/SKILL.md) (Retro Arcade UX/UI Specialist):** ควบคุมสุนทรียภาพ Retro 8-bit/16-bit, ความกลมกลืนของสไตล์ และ Compact Touch Ergonomics บนแท็บเล็ต 1024x640
+7. **[`/performance-optimizer`](.agents/skills/performance-optimizer/SKILL.md) (Performance & Memory Leak Specialist):** ตรวจสอบและกำจัดปัญหาความหน่วง, Memory Leaks, และ Dead-Code บนแท็บเล็ตและมือถือ
+8. **[`/webapp-testing`](.agents/skills/webapp-testing/SKILL.md) (Playwright Webapp Testing):** ชุดเครื่องมือรันเทสต์ ตรวจสอบ DOM Elements, Console Logs, และจับภาพหน้าจอ
+9. **[`/update`](.agents/skills/update/SKILL.md) (Project Catch-Up Skill):** สรุปสถานะล่าสุดและเชื่อมโยงบริบทจาก [WRAPUP.md](.agents/WRAPUP.md) สำหรับการรับไม้ต่อเซสชันใหม่ทันที
+10. **[`/wrap-up`](.agents/skills/wrap-up/SKILL.md) (Session Wrap-Up):** รวบรวมงานที่ทำเสร็จ บันทึก Gotchas อัปเดต [WRAPUP.md](.agents/WRAPUP.md) และ [AGENTS.md](AGENTS.md)
+11. **[`/new-feature`](.agents/skills/new-feature/SKILL.md) (Feature Development Workflow):** เวิร์กโฟลว์สร้างฟีเจอร์ใหม่ที่มี Git Recovery Checkpoint และ Phased Validation
+12. **[`/image-pipeline-auditor`](.agents/skills/image-pipeline-auditor/SKILL.md) (Image Pipeline Specialist):** ตรวจสอบและดูแลระบบอัปโหลดรูปผ่าน Google Apps Script, Google Drive และ CDN Latency Fallback
+13. **[`/archify`](.agents/skills/archify/SKILL.md) (Interactive Architecture & System Mapper):** สร้างและตรวจสอบแผนภาพสถาปัตยกรรมระบบ [pixel-pos-system.html](.archify/pixel-pos-system.html), Workflow, Sequence, Data-Flow และ Lifecycle แบบ Standalone Interactive HTML พร้อม Inline SVG, โหมด Dark/Light, เส้นทางเคลื่อนไหว (Trace Motion) และส่งออก PNG/SVG/WebM คุณภาพสูง (ยึดหลัก *Conditional Update*: ตรวจสอบก่อนเสมอว่ามีการเปลี่ยนแปลงระดับโครงสร้างสถาปัตยกรรมต่างไปจากเดิมหรือไม่ หากมีจึงแก้ไขและคอมไพล์ใหม่ หากไม่มีห้ามรันซ้ำเพื่อประหยัดทรัพยากร)
 
 ---
 
@@ -862,7 +867,7 @@ graph TD
   - สั่งงานผ่าน: `npm run build:css` (Tailwind CSS v3.4.17 พร้อม PostCSS และ Autoprefixer)
   - ประมวลผลจาก `css/tailwind-input.css` ไปเป็น `css/tailwind.css` แบบ Minified
 - **Semantic Version Bumper:**
-  - สั่งงานผ่าน: `npm run bump` (รัน [tools/bump-version.js](file:///e:/xampp/htdocs/myproject/about_pos/tools/bump-version.js))
+  - สั่งงานผ่าน: `npm run bump` (รัน [tools/bump-version.js](tools/bump-version.js))
   - อัปเดตรหัสเวอร์ชันแบบ SemVer ควบคู่กับการซิงก์เลขเวอร์ชันใน `package.json`, `index.html`, และ Service Worker ตามกฎข้อที่ 9
 
 ---
